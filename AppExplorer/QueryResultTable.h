@@ -85,6 +85,8 @@
 -(instancetype)init NS_UNAVAILABLE;
 
 -(void)add:(NSString *)s;
+// Counts a cell that needs this much width whatever its text, e.g. the icon shown for child rows.
+-(void)addWidth:(CGFloat)width;
 -(ColumnResult*)resultsWithOffset:(NSInteger)pad;
 
 @end

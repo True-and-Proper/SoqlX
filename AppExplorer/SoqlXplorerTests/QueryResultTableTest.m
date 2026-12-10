@@ -106,6 +106,10 @@
 
 -(void)testCreateColumns {
     NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 1500, 500)];
+    // The results tables in the nib don't resize their columns to fill the table. Without this a
+    // bare table spreads its spare width over the columns (macOS 27 does it as columns are added),
+    // and the widths below are no longer the ones QueryResultTable chose.
+    tv.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;
     // These 2 are created by the Nib in the real versions
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:DELETE_COLUMN_IDENTIFIER]];
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:ERROR_COLUMN_IDENTIFIER]];
@@ -154,6 +158,10 @@
 
 -(void)testSubsequentQuery {
     NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 1500, 500)];
+    // The results tables in the nib don't resize their columns to fill the table. Without this a
+    // bare table spreads its spare width over the columns (macOS 27 does it as columns are added),
+    // and the widths below are no longer the ones QueryResultTable chose.
+    tv.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;
     // These 2 are created by the Nib in the real versions
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:DELETE_COLUMN_IDENTIFIER]];
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:ERROR_COLUMN_IDENTIFIER]];
@@ -215,6 +223,10 @@
 
 -(void)testQueryMoreAddedColumns {
     NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 1500, 500)];
+    // The results tables in the nib don't resize their columns to fill the table. Without this a
+    // bare table spreads its spare width over the columns (macOS 27 does it as columns are added),
+    // and the widths below are no longer the ones QueryResultTable chose.
+    tv.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;
     // These 2 are created by the Nib in the real versions
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:DELETE_COLUMN_IDENTIFIER]];
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:ERROR_COLUMN_IDENTIFIER]];

@@ -67,6 +67,10 @@ const NSInteger DEF_ID_WIDTH = 165;
     [buffer appendString:@"\n"];
 }
 
+-(void)addWidth:(CGFloat)width {
+    [vals addObject:@(width)];
+}
+
 -(void)measureStrings {
     // see https://stackoverflow.com/questions/30537811/performance-of-measuring-text-width-in-appkit
     NSAttributedString *richText = [[NSAttributedString alloc]
@@ -396,7 +400,12 @@ const NSInteger DEF_ID_WIDTH = 165;
             NSArray<NSString*>* colPath = [col.identifier componentsSeparatedByString:@"."];
             for (int r = 0 ; r < qr.records.count; r++) {
                 id v = [qr columnPathDisplayValue:colPath atRow:r];
-                if (v != nil) {
+                if ([v isKindOfClass:[ZKQueryResult class]]) {
+                    // Child rows draw as an icon, not as text: measuring the object's description
+                    // ("<ZKQueryResult: 0x...>") made the column far wider than it needs. The
+                    // column keeps the default width.
+                    [col addWidth:DEF_WIDTH - colSpacing];
+                } else if (v != nil) {
                     [col add:[v description]];
                 }
             }
