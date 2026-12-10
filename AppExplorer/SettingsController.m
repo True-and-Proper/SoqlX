@@ -19,7 +19,6 @@
 // THE SOFTWARE.
 
 #import "SettingsController.h"
-#import <Sparkle/Sparkle.h>
 #import "Shell/SettingsPageView.h"
 #import "SettingsContent.h"
 #import "OrgSettings.h"
@@ -100,13 +99,6 @@ static NSString *const kConsumerKeyDefault = @"OAuthConsumerKey";
    toObject:[NSUserDefaultsController sharedUserDefaultsController]
 withKeyPath:[@"values." stringByAppendingString:key]
     options:nil];
-    return b;
-}
-
-// Sparkle keeps this setting itself; the old Preferences key (SUCheckAtStartup) was never read.
--(NSButton *)updatesCheckbox {
-    NSButton *b = [SXControls checkboxWithTitle:@"" target:nil action:nil];
-    [b bind:NSValueBinding toObject:[SUUpdater sharedUpdater] withKeyPath:@"automaticallyChecksForUpdates" options:nil];
     return b;
 }
 
@@ -611,18 +603,16 @@ withKeyPath:[@"values." stringByAppendingString:key]
     [page addSection:s title:@"About"];
     [page addProse:[NSString stringWithFormat:@"SoqlX Rebooted %@ (build %@)", [SettingsContent versionString], [SettingsContent buildString]] inSection:s];
     [page addProse:@"Built on SoqlX by Simon Fell. Uses ZKSforce, Sparkle, Inter and JetBrains Mono." inSection:s];
+    [page addProse:@"Inter and JetBrains Mono are used under the SIL Open Font License 1.1. The licence texts are in the app, in Contents/Resources/Fonts." inSection:s];
 
     SettingsAction *link = [self actionIn:self.actions block:^(id sender) {
-        [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://github.com/superfell/soqlx"]];
+        [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://github.com/True-and-Proper/SoqlX"]];
     }];
-    NSButton *linkButton = [SXControls ghostButtonWithTitle:@"github.com/superfell/soqlx" target:link action:@selector(fire:)];
+    NSButton *linkButton = [SXControls ghostButtonWithTitle:@"github.com/True-and-Proper/SoqlX" target:link action:@selector(fire:)];
     [page addRowInSection:s title:@"Source code"
-                     text:@"SoqlX is open source. The code and issue tracker live on GitHub."
+                     text:@"SoqlX Rebooted is open source. The code and issue tracker live on GitHub."
                   control:linkButton];
 
-    [page addRowInSection:s title:@"Check for updates at startup"
-                     text:@"Looks for a newer version of SoqlX each time the app starts."
-                  control:[self updatesCheckbox]];
     [page addRowInSection:s title:@"Quit when the last window closes"
                      text:@"Quits SoqlX when you close its last window instead of leaving it running."
                   control:[self checkboxBoundTo:PREF_QUIT_ON_LAST_WINDOW_CLOSE]];

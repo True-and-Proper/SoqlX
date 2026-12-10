@@ -102,6 +102,11 @@ static NSString *const ShellItemPanel   = @"sx.panel";
 static NSString *const kInspectorTabDefault = @"InspectorTab";   // last tab shown: 0 Query Builder, 1 Details
 static NSString *const ShellItemOrgChip = @"sx.orgchip";
 static NSString *KEYPATH_WINDOW_VISIBLE = @"windowVisible";
+// File types (Info.plist): ours are exported; the original SoqlX's are imported so its files still open.
+static NSString *const kSoqlFileType = @"me.russellbrown.soql";
+static NSString *const kApexFileType = @"me.russellbrown.anon.apex";
+static NSString *const kUpstreamSoqlFileType = @"com.pocketsoap.soql";
+static NSString *const kUpstreamApexFileType = @"com.pocketsoap.anon.apex";
 
 @interface Explorer ()
 - (IBAction)postLogin:(id)sender;
@@ -1640,14 +1645,17 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     return err;
 }
 
+// A file is anonymous Apex if it has our type or the original SoqlX's (both apps may be installed,
+// and either can end up owning the .aapx extension), or just the extension.
 -(NSError *)loadFromURLType:(NSURL *)url {
     NSString *type;
     NSError *error;
     if ([url getResourceValue:&type forKey:NSURLTypeIdentifierKey error:&error]) {
-        if ([[NSWorkspace sharedWorkspace] type:type conformsToType:@"com.pocketsoap.anon.apex"]) {
-            return [self loadApex:url];
+        for (NSString *apexType in @[kApexFileType, kUpstreamApexFileType]) {
+            if ([[NSWorkspace sharedWorkspace] type:type conformsToType:apexType]) return [self loadApex:url];
         }
     }
+    if ([url.pathExtension caseInsensitiveCompare:@"aapx"] == NSOrderedSame) return [self loadApex:url];
     return [self loadQuery:url];
 }
 
@@ -1663,7 +1671,7 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
 -(void)open:(id)sender {
     NSOpenPanel *o = [NSOpenPanel openPanel];
     o.allowsOtherFileTypes = YES;
-    o.allowedFileTypes = @[@"com.pocketsoap.soql", @"com.pocketsoap.anon.apex"];
+    o.allowedFileTypes = @[kSoqlFileType, kApexFileType, kUpstreamSoqlFileType, kUpstreamApexFileType];
     [o beginSheetModalForWindow:myWindow completionHandler:^(NSModalResponse result) {
         if (result != NSModalResponseOK) {
             return;
@@ -1683,7 +1691,7 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     } else {
         s.nameFieldStringValue = self.queryFilename.lastPathComponent;
     }
-    s.allowedFileTypes= @[@"com.pocketsoap.soql"];
+    s.allowedFileTypes= @[kSoqlFileType];
     [s beginSheetModalForWindow:myWindow completionHandler:^(NSModalResponse result) {
         if (result != NSModalResponseOK) {
             return;
@@ -1705,7 +1713,7 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     } else {
         s.nameFieldStringValue = self.apexFilename.lastPathComponent;
     }
-    s.allowedFileTypes = @[@"com.pocketsoap.anon.apex"];
+    s.allowedFileTypes = @[kApexFileType];
     [s beginSheetModalForWindow:myWindow completionHandler:^(NSModalResponse result) {
         if (result != NSModalResponseOK) {
             return;

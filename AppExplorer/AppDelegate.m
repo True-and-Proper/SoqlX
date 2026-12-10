@@ -345,8 +345,9 @@
         [self openNewWindow:self];
     }
     
-    // If the updater is going to restart the app, we need to close the login sheet if its currently open.
-    [[SUUpdater sharedUpdater] setDelegate:self];
+    // No updater is started: this app has no update feed of its own yet (release plan, Sparkle 2),
+    // and it must never check the original SoqlX's feed. When one is added, make this object its
+    // delegate again so the login sheet closes before a relaunch (updaterWillRelaunchApplication:).
 }
 
 -(void)openNewWindow:(id)sender {

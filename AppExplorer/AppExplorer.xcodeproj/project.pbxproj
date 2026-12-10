@@ -163,7 +163,6 @@
 		F4CF73E80D49BDDB001001F2 /* QueryResultCell.m in Sources */ = {isa = PBXBuildFile; fileRef = F4CF73E70D49BDDB001001F2 /* QueryResultCell.m */; };
 		F4D1B5142706729800EEE8BD /* Defaults.m in Sources */ = {isa = PBXBuildFile; fileRef = F4D1B5132706729800EEE8BD /* Defaults.m */; };
 		F4D1B522270685D100EEE8BD /* delete.png in Resources */ = {isa = PBXBuildFile; fileRef = F4D1B520270685D100EEE8BD /* delete.png */; };
-		F4D4F5AB1623CD5D009CF3D4 /* dsa_pub.pem in Resources */ = {isa = PBXBuildFile; fileRef = F4D4F5AA1623CD5D009CF3D4 /* dsa_pub.pem */; };
 		F4D6E18A0BD70DA200813881 /* EditableQueryResultWrapper.m in Sources */ = {isa = PBXBuildFile; fileRef = F4D6E1880BD70DA200813881 /* EditableQueryResultWrapper.m */; };
 		F4D7831815D489B800D00BB9 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = F4D7831615D489B800D00BB9 /* MainMenu.xib */; };
 		F4D7831B15D48C8500D00BB9 /* Explorer.xib in Resources */ = {isa = PBXBuildFile; fileRef = F4D7831915D48C8500D00BB9 /* Explorer.xib */; };
@@ -533,7 +532,6 @@
 		F4D1B5122706729800EEE8BD /* Defaults.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Defaults.h; sourceTree = "<group>"; };
 		F4D1B5132706729800EEE8BD /* Defaults.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Defaults.m; sourceTree = "<group>"; };
 		F4D1B521270685D100EEE8BD /* Base */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = Base; path = Base.lproj/delete.png; sourceTree = "<group>"; };
-		F4D4F5AA1623CD5D009CF3D4 /* dsa_pub.pem */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = dsa_pub.pem; sourceTree = "<group>"; };
 		F4D6E1870BD70DA200813881 /* EditableQueryResultWrapper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EditableQueryResultWrapper.h; sourceTree = "<group>"; };
 		F4D6E1880BD70DA200813881 /* EditableQueryResultWrapper.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EditableQueryResultWrapper.m; sourceTree = "<group>"; };
 		F4D7831C15D49F7B00D00BB9 /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
@@ -809,7 +807,6 @@
 				F4D7831915D48C8500D00BB9 /* Explorer.xib */,
 				F4BBAA142186C3E100647C27 /* Media.xcassets */,
 				F4C8BF322197C5740000E312 /* Credits.rtf */,
-				F4D4F5AA1623CD5D009CF3D4 /* dsa_pub.pem */,
 				F454D2DE1267E0AF00DC16D9 /* redLight.png */,
 				F454D2DF1267E0AF00DC16D9 /* greenLight.png */,
 				F4B8DFF40B61F4B900DDD00A /* key_b.png */,
@@ -1220,7 +1217,6 @@
 				F4D7831B15D48C8500D00BB9 /* Explorer.xib in Resources */,
 				F4D1B522270685D100EEE8BD /* delete.png in Resources */,
 				F4F0D5D0270A719B00C53B0C /* Login.xib in Resources */,
-				F4D4F5AB1623CD5D009CF3D4 /* dsa_pub.pem in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1582,7 +1578,7 @@
 				CODE_SIGN_ENTITLEMENTS = SoqlXplorer.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = LW4LAY84H7;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
 				INFOPLIST_FILE = Info.plist;
@@ -1605,7 +1601,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SoqlXplorer.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
-				DEVELOPMENT_TEAM = LW4LAY84H7;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
 				INFOPLIST_FILE = Info.plist;
@@ -1754,7 +1750,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.superfell.soqlx.tests.SoqlXplorerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = me.russellbrown.SoqlXRebooted.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -1791,7 +1787,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.superfell.soqlx.tests.SoqlXplorerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = me.russellbrown.SoqlXRebooted.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;

@@ -4,16 +4,18 @@ SoqlX Rebooted is a fork of Simon Fell's [SoqlX](https://github.com/superfell/So
 write and run SOQL queries, make edits to data, and to run Apex code.
 
 
-![schema viewer](https://www.pocketsoap.com/osx/soqlx/help/schema.png)
-
-
 ## In-app help
 
 * **Completions show reference text.** The autocomplete popup has a documentation pane under the list: keywords,
   operators and date literals get a short description, functions show their signature, and fields, objects and
   relationships show their describe info (label, type, picklist values, help text, formula).
-* **Hover in the schema viewer.** Resting the mouse on a field or an object title in the schema view shows the same
-  describe info as a tooltip.
+* **Hover cards.** Resting the mouse on an object or field, in the sidebar or the schema view, shows the same
+  describe info in a card.
+* **Beautify.** The Beautify button under the query editor lays a query out one clause, field and condition per
+  line; in the Apex view it fixes the script's indentation. The options are in Settings, Query, Beautify.
+* **Apex Builder.** The panel on the right of the Apex view has Apex snippets, Saved Scripts and Recent Scripts.
+  Your own Apex snippets go in `~/Library/Application Support/SoqlX/apex-snippets.json`, in the same format as
+  `AppExplorer/apex-snippets.json`.
 * **Query snippets.** `Query > Insert Snippet` has a library of starting points (relationships, aggregates, date
   literals, paging, SOSL, and so on). `{SObject}` in a snippet is replaced with the object selected in the sidebar.
   `Edit My Snippets…` creates `~/Library/Application Support/SoqlX/snippets.json` where you can add your own;
@@ -21,7 +23,9 @@ write and run SOQL queries, make edits to data, and to run Apex code.
 
 ## Download
 
-You can download the builds of the latest version of SoqlX from its [homepage](https://superfell.com/osx/soqlx/)
+There is no public build of SoqlX Rebooted yet; the first release is planned for March 2027
+(see [the release plan](docs/plans/release-5.0.md)). Until then, build it from source as described below.
+Builds of the original SoqlX are on [its homepage](https://superfell.com/osx/soqlx/).
 
   
 ## Build
@@ -30,11 +34,11 @@ ZKSforce and Sparkle are managed via [Cocoa Pods](https://cocoapods.org), you'll
 this repo. Fragaria is pulled in via git submodules, so you need to clone this repo, and fetch the submodules.
 
 ```bash
-    git clone --recurse-submodules https://github.com/superfell/SoqlX
+    git clone --recurse-submodules https://github.com/True-and-Proper/SoqlX
     pod install
     
     # or the long way.
-    git clone https://github.com/superfell/SoqlX.git SoqlX
+    git clone https://github.com/True-and-Proper/SoqlX.git SoqlX
     cd SoqlX
     git submodule init
     git submodule update
@@ -60,7 +64,7 @@ prebuilt Sparkle framework's signature doesn't match an ad hoc signed app):
 
 ## Using your own connected app
 
-SoqlX logs in through a Salesforce connected app using the OAuth user-agent flow. Since September 2025
+SoqlX logs in through a Salesforce connected app using the OAuth web server flow with PKCE. Since September 2025
 Salesforce blocks connected apps that aren't installed in an org, so the original SoqlX app may be refused
 with `OAUTH_APPROVAL_ERROR_GENERIC`. You can point SoqlX at a connected app you own instead:
 
@@ -97,3 +101,9 @@ build of Fragaria fails with a "Command PhaseScriptExecution failed" error, just
 this error goes away.
 
 You should be able to run the built version of SoqlX at this point.
+
+## Licences
+
+SoqlX Rebooted is built on [SoqlX](https://github.com/superfell/SoqlX) by Simon Fell and keeps its MIT licence.
+The bundled fonts, Inter and JetBrains Mono, are used under the SIL Open Font License 1.1; the licence texts
+are in `AppExplorer/Fonts` and ship inside the app.

@@ -326,14 +326,9 @@
                 <menuItem title="Help" id="103">
                     <menu key="submenu" title="Help" id="106">
                         <items>
-                            <menuItem title="Soql Xplorer Help" keyEquivalent="?" id="111">
+                            <menuItem title="SoqlX Rebooted Help" keyEquivalent="?" id="111">
                                 <connections>
                                     <action selector="launchHelp:" target="1677" id="1679"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Check For Updates" id="341">
-                                <connections>
-                                    <action selector="checkForUpdates:" target="340" id="342"/>
                                 </connections>
                             </menuItem>
                         </items>
@@ -342,7 +337,6 @@
             </items>
             <point key="canvasLocation" x="-1076" y="-230"/>
         </menu>
-        <customObject id="340" userLabel="SUUpdater" customClass="SUUpdater"/>
         <window title="Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="prefs" animationBehavior="default" id="343" userLabel="Preferences">
             <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
             <rect key="contentRect" x="710" y="756" width="435" height="457"/>
