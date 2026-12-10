@@ -9,6 +9,8 @@ The SOQL engine (parser, tokenizer, completions) is not changed by this work.
 
 - Public release is the goal. Until the release phase, the bundle identifier, update feed and
   signing stay as they are so preferences and saved logins survive; see Release plumbing below.
+- Dec 2026: release plan agreed, 5.0 targeted for March 2027 with a feature freeze. See
+  [plans/release-5.0.md](plans/release-5.0.md). It supersedes the backlog's ordering.
 - Query All becomes a checkbox beside Run: "Include deleted and archived".
 - Multiple org windows stay, as native macOS window tabs; each tab shows the org's custom label
   and colour. A single-window org switcher is deferred.
