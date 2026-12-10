@@ -21,6 +21,7 @@
 
 #import <Foundation/Foundation.h>
 #import <ZKSforce/ZKDescribeSObject.h>
+#import <ZKSforce/ZKDescribeGlobalSObject.h>
 
 @class CaseInsensitiveStringKey;
 @class ZKDescribeField;
@@ -39,3 +40,27 @@
 @interface ZKDescribeField (Completion)
 -(Completion*)completion;
 @end
+
+// Short, multi-line reference text built from the describe metadata. Used by the
+// completions popup and the schema view tooltips.
+@interface ZKDescribeSObject (Documentation)
+-(NSString*)documentation;
+@end
+
+@interface ZKDescribeField (Documentation)
+-(NSString*)documentation;
+-(NSString*)typeDescription;   // "reference to Account", "string(80)", "currency(18,2)"
+@end
+
+// Longer hover text: the facts first, then the capabilities under "Metadata:".
+// Used by the sidebar and the schema view tooltips.
+NS_ASSUME_NONNULL_BEGIN
+@interface ZKDescribeGlobalSObject (Hover)
+// When a describe is supplied the field and child relationship counts are included.
+-(NSString *)hoverTextWithDescribe:(nullable ZKDescribeSObject *)describe;
+@end
+
+@interface ZKDescribeField (Hover)
+-(NSString *)hoverText;
+@end
+NS_ASSUME_NONNULL_END

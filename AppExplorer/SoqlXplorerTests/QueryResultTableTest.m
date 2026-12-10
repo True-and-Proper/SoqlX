@@ -21,6 +21,7 @@
 
 #import <XCTest/XCTest.h>
 #import "QueryResultTable.h"
+#import "ZKQueryResult+Display.h"
 
 @interface QueryResultTableTest : XCTestCase
 @end
@@ -105,6 +106,10 @@
 
 -(void)testCreateColumns {
     NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 1500, 500)];
+    // The results tables in the nib don't resize their columns to fill the table. Without this a
+    // bare table spreads its spare width over the columns (macOS 27 does it as columns are added),
+    // and the widths below are no longer the ones QueryResultTable chose.
+    tv.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;
     // These 2 are created by the Nib in the real versions
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:DELETE_COLUMN_IDENTIFIER]];
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:ERROR_COLUMN_IDENTIFIER]];
@@ -127,7 +132,17 @@
     XCTAssertNotNil(xml);
     ZKQueryResult *qr = [[ZKQueryResult alloc] initWithXmlElement:xml];
     t.queryResult = qr;
-    
+
+    // Diagnostics for the width assertions below, which started failing on macOS 27.
+    NSLog(@"QRT-DIAG intercellSpacing=%@ effectiveStyle=%ld rowSizeStyle=%ld cellFont=%@",
+          NSStringFromSize(tv.intercellSpacing), (long)tv.effectiveStyle, (long)tv.rowSizeStyle,
+          [(NSCell *)[[NSTableColumn alloc] init].dataCell font]);
+    for (NSTableColumn *c in tv.tableColumns) {
+        NSLog(@"QRT-DIAG column %@ width=%f min=%f hidden=%d", c.identifier, c.width, c.minWidth, c.isHidden);
+    }
+    NSLog(@"QRT-DIAG contacts row0=%@ row1=%@",
+          [qr columnPathDisplayValue:@[@"contacts"] atRow:0], [qr columnPathDisplayValue:@[@"contacts"] atRow:1]);
+
     XCTAssertEqual(4, tv.tableColumns.count);
     XCTAssertEqualObjects(DELETE_COLUMN_IDENTIFIER, tv.tableColumns[0].identifier);
     XCTAssertEqualObjects(ERROR_COLUMN_IDENTIFIER, tv.tableColumns[1].identifier);
@@ -143,6 +158,10 @@
 
 -(void)testSubsequentQuery {
     NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 1500, 500)];
+    // The results tables in the nib don't resize their columns to fill the table. Without this a
+    // bare table spreads its spare width over the columns (macOS 27 does it as columns are added),
+    // and the widths below are no longer the ones QueryResultTable chose.
+    tv.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;
     // These 2 are created by the Nib in the real versions
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:DELETE_COLUMN_IDENTIFIER]];
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:ERROR_COLUMN_IDENTIFIER]];
@@ -204,6 +223,10 @@
 
 -(void)testQueryMoreAddedColumns {
     NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 1500, 500)];
+    // The results tables in the nib don't resize their columns to fill the table. Without this a
+    // bare table spreads its spare width over the columns (macOS 27 does it as columns are added),
+    // and the widths below are no longer the ones QueryResultTable chose.
+    tv.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;
     // These 2 are created by the Nib in the real versions
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:DELETE_COLUMN_IDENTIFIER]];
     [tv addTableColumn:[[NSTableColumn alloc] initWithIdentifier:ERROR_COLUMN_IDENTIFIER]];

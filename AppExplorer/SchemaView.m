@@ -26,37 +26,26 @@
 #import "WeightedSObject.h"
 #import <ZKSforce/ZKChildRelationship.h>
 #import <ZKSforce/ZKDescribeSObject.h>
-#import "RRGlossCausticShader.h"
 #import "ZKDescribe_Reporting.h"
+#import "DescribeExtras.h"
+#import "DesignTokens.h"
+#import "SXHoverCard.h"
 
 @interface SchemaView ()
 - (NSArray *)childSObjectsSkipping:(NSArray *)toSkip;
 @property (readonly, copy) NSArray *foreignKeySObjects;
 - (NSArray *)createSObjectBoxes:(NSArray *)sobjects withColor:(NSColor *)aColor;
+- (SObjectBox *)topBoxAtPoint:(NSPoint)p;
+@property (strong) SObjectBox *dragBox;       // box under the pointer at mouse down
+@property (strong) NSTrackingArea *hoverArea;  // mouse moves, for the hover card
+@property (strong) SObjectBox *pressedBox;    // box that took the mouse down, gets the mouse up
+@property (assign) NSPoint dragStart;
+@property (assign) NSPoint dragBoxOrigin;
+@property (assign) BOOL dragging;
+@property (assign) BOOL settingUpBoxes;       // suppresses per-box relayout while a graph is built
 @end
 
 
-@interface NSBezierPath (Intersections)
-- (float)xIntersectionForY:(float)y;
-@end
-
-@implementation NSBezierPath (Intersections)
-- (float)xIntersectionForY:(float)y {
-    NSPoint point[3];
-    NSPoint startPos;
-    [self elementAtIndex:0 associatedPoints:point];
-    startPos = point[0];
-    int idx;
-    for (idx = 1; idx < self.elementCount; idx++) {
-        [self elementAtIndex:idx associatedPoints:point];
-        if ((y >= startPos.y) && (y <= point[0].y)) {
-            return startPos.x + (((y - startPos.y) / (point[0].y - startPos.y)) * (point[0].x - startPos.x));
-        }
-        startPos = point[0];
-    }
-    return startPos.x;
-}
-@end
 
 
 @implementation SchemaView
@@ -73,7 +62,11 @@
     NSPrintOperation *pop = [NSPrintOperation printOperationWithView:self];
     pop.printInfo.verticalPagination = NSFitPagination;
     pop.printInfo.horizontalPagination = NSFitPagination;
+    // Print in the light appearance so the tokens give dark text on light boxes, whatever the screen uses.
+    NSAppearance *saved = self.appearance;
+    self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     [pop runOperation];
+    self.appearance = saved;
     self.isPrinting = NO;
 }
 
@@ -106,21 +99,24 @@
     [children makeObjectsPerformSelector:@selector(resetTrackingRect)];
 } 
 
-- (void)drawRelationshipLine:(SObjectBox *)relBox fieldNameOnPrimarySObject:(NSString *)primaryField fieldNameOnRelatedSObject:(NSString *)secondaryField withColor:(NSColor *)aColor {
+// Edges are neutral line-strong at 1pt, master-detail at 2pt (thickness, not hue, tells them
+// apart). The edges of the box under the pointer turn accent-ink and thicken to 2pt.
+- (void)drawRelationshipLine:(SObjectBox *)relBox fieldNameOnPrimarySObject:(NSString *)primaryField fieldNameOnRelatedSObject:(NSString *)secondaryField masterDetail:(BOOL)masterDetail {
+    if (relBox == nil) return;
     NSBezierPath *path = [NSBezierPath bezierPath];
     NSRect primary   = [centralBox rectOfFieldPaddedToEdges:primaryField];
     if (NSIsEmptyRect(primary)) primary = [centralBox rectOfFieldPaddedToEdges:@"Id"];
+    if (NSIsEmptyRect(primary)) primary = centralBox.titleRect;
     NSRect secondary = [relBox rectOfFieldPaddedToEdges:secondaryField];
     if (NSIsEmptyRect(secondary)) secondary = [relBox rectOfFieldPaddedToEdges:@"Id"];
-    int offset1, offset2;
+    if (NSIsEmptyRect(secondary)) secondary = relBox.titleRect;
+    CGFloat offset1, offset2;
     NSPoint startPoint, endPoint;
     if (relBox == centralBox) {
         startPoint = NSMakePoint(NSMinX(primary), NSMidY(primary));
         endPoint = NSMakePoint(NSMinX(secondary), NSMidY(secondary));
         offset1 = -75;
         offset2 = -75;
-        // self references always use the color of the self referencing entity
-        aColor = relBox.color;
     } else if (NSMaxX(primary) < NSMinX(secondary)) {
         startPoint = NSMakePoint(NSMaxX(primary), NSMidY(primary));
         endPoint = NSMakePoint(NSMinX(secondary), NSMidY(secondary));
@@ -132,13 +128,13 @@
         offset1 = -50;
         offset2 = 50;
     }
-    //[path setLineWidth:1.0];
-    if ([relBox isHighlighted]) {
-        //[path setLineWidth:3.0];
-        [[aColor shadowWithLevel:0.3] set];
+    BOOL active = relBox != centralBox && [relBox isHighlighted];
+    if (self.isPrinting) {
+        [[NSColor darkGrayColor] setStroke];
     } else {
-        [aColor set];
+        [(active ? [SXTokens accentInk] : [SXTokens lineStrong]) setStroke];
     }
+    path.lineWidth = (active || masterDetail) ? 2.0 : 1.0;
     [path moveToPoint:startPoint];
     [path curveToPoint:endPoint controlPoint1:NSMakePoint(startPoint.x+offset1, startPoint.y) controlPoint2:NSMakePoint(endPoint.x+offset2, endPoint.y)];
     [path stroke];
@@ -149,40 +145,47 @@
     [self drawForeground:dirtyRect];
 }
 
+// The canvas is ground with a 16pt dot grid in line, anchored to the view so it scrolls with it.
 - (void)drawBackground:(NSRect)rect {
     if (self.isPrinting) return;
-    [[NSColor colorNamed:@"schema.background"] set];
+    [[SXTokens ground] setFill];
     NSRectFill(rect);
+    static const CGFloat grid = 16.0, dot = 2.0;
+    [[SXTokens line] setFill];
+    CGFloat x0 = floor(NSMinX(rect) / grid) * grid, y0 = floor(NSMinY(rect) / grid) * grid;
+    NSInteger perRow = (NSInteger)ceil((NSMaxX(rect) - x0) / grid) + 1;
+    NSRect *dots = malloc(sizeof(NSRect) * (size_t)MAX(perRow, 1));
+    if (dots == NULL) return;
+    // One fill call per row; whole-point dots stay crisp.
+    for (CGFloat y = y0; y <= NSMaxY(rect); y += grid) {
+        NSInteger n = 0;
+        for (CGFloat x = x0; x <= NSMaxX(rect) && n < perRow; x += grid) {
+            dots[n++] = NSMakeRect(x - dot / 2, y - dot / 2, dot, dot);
+        }
+        NSRectFillList(dots, n);
+    }
+    free(dots);
 }
 
+// Before an object is chosen: a quiet title and one sentence, centred on the canvas.
 -(void)drawSelectAnSObject {
-    NSRect b = self.bounds;
-    float bx = 250, by = 40;
-    NSRect box = NSMakeRect(b.origin.x + (b.size.width-bx)/2, b.origin.y+(b.size.height-by)/2 , bx, by);
-    NSString *txt= @"Please select an SObject";
-    NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect:box xRadius:10 yRadius:10];
-
-    NSGraphicsContext *nsContext = [NSGraphicsContext currentContext];
-    [nsContext saveGraphicsState];
-    [p addClip];
-    
-    RRGlossCausticShader *shader = [[RRGlossCausticShader alloc] init];
-    [shader setNoncausticColor:[NSColor colorWithCalibratedRed:0.1 green:0.1 blue:1 alpha:1]];
-    [shader update];
-    [shader drawShadingFromPoint:NSMakePoint(NSMinX(box), NSMaxY(box)) toPoint:NSMakePoint(NSMinX(box), NSMinY(box)) inContext:nsContext.graphicsPort];
-
-    [nsContext restoreGraphicsState];
-
     NSMutableParagraphStyle *st = [[NSMutableParagraphStyle alloc] init];
-    [st setParagraphStyle:[NSParagraphStyle defaultParagraphStyle]];
     st.alignment = NSTextAlignmentCenter;
-    NSDictionary *a = @{NSForegroundColorAttributeName: [NSColor whiteColor],
-        NSFontAttributeName: [NSFont boldSystemFontOfSize:14],
-        NSParagraphStyleAttributeName: st};
-    NSSize sz = [txt sizeWithAttributes:a];
-    box.origin.y = NSMidY(box) - (sz.height/2);
-    box.size.height = sz.height;
-    [txt drawInRect:box withAttributes:a];
+    NSDictionary *titleAttrs = @{ NSFontAttributeName: [SXTokens title], NSForegroundColorAttributeName: [SXTokens ink],
+                                  NSParagraphStyleAttributeName: st };
+    NSDictionary *bodyAttrs = @{ NSFontAttributeName: [SXTokens body], NSForegroundColorAttributeName: [SXTokens inkMuted],
+                                 NSParagraphStyleAttributeName: st };
+    NSString *title = @"Pick an object";
+    NSString *body = @"Select an object in the sidebar to see the objects it looks up to and the ones that look up to it.";
+    NSRect b = self.visibleRect;
+    CGFloat w = MAX(120, MIN(420, NSWidth(b) - 32));
+    NSRect bodyBounds = [body boundingRectWithSize:NSMakeSize(w, 200) options:NSStringDrawingUsesLineFragmentOrigin attributes:bodyAttrs];
+    NSSize titleSize = [title sizeWithAttributes:titleAttrs];
+    CGFloat total = titleSize.height + 8 + NSHeight(bodyBounds);
+    CGFloat top = NSMidY(b) + total / 2;
+    [title drawInRect:NSMakeRect(NSMidX(b) - w / 2, top - titleSize.height, w, titleSize.height) withAttributes:titleAttrs];
+    [body drawInRect:NSMakeRect(NSMidX(b) - w / 2, top - titleSize.height - 8 - ceil(NSHeight(bodyBounds)), w, ceil(NSHeight(bodyBounds)))
+      withAttributes:bodyAttrs];
 }
 
 - (void)drawForeground:(NSRect)rect {
@@ -196,13 +199,13 @@
             SObjectBox *refBox = relatedBoxes[refSObjectName];
             if ((refBox == nil) && [refSObjectName isEqualTo:centralBox.sobject.name])
                 refBox = centralBox;
-            [self drawRelationshipLine:refBox fieldNameOnPrimarySObject:field.name fieldNameOnRelatedSObject:@"Id" withColor:foreignKeyColor];
+            [self drawRelationshipLine:refBox fieldNameOnPrimarySObject:field.name fieldNameOnRelatedSObject:@"Id" masterDetail:field.cascadeDelete];
         }
     }
     for (ZKChildRelationship *cr in centralBox.sobject.childRelationships) {
         SObjectBox *refBox = relatedBoxes[cr.childSObject];
         if (refBox == nil) continue;
-        [self drawRelationshipLine:refBox fieldNameOnPrimarySObject:@"Id" fieldNameOnRelatedSObject:cr.field withColor:childRelColor];
+        [self drawRelationshipLine:refBox fieldNameOnPrimarySObject:@"Id" fieldNameOnRelatedSObject:cr.field masterDetail:cr.cascadeDelete];
     }
 
     [centralBox drawRect:rect];
@@ -213,66 +216,175 @@
 }
 
 // NSView
+// Resizing the window or the sidebar keeps the arrangement (including boxes the user dragged) and
+// slides it so it stays centred; the arcs are only laid out when a new object is shown.
 - (void)resizeWithOldSuperviewSize:(NSSize)oldBoundsSize {
-    [super resizeWithOldSuperviewSize:oldBoundsSize];
-    [self layoutBoxes];
+    NSSize visible = self.superview.frame.size;
+    if (centralBox.sobject == nil) {
+        [self setFrameSize:visible];
+        return;
+    }
+    // Slide by half of what the visible area changed by; fitFrameToBoxes then sizes the canvas.
+    CGFloat dx = (visible.width - oldBoundsSize.width) / 2;
+    CGFloat dy = (visible.height - oldBoundsSize.height) / 2;
+    if (dx != 0 || dy != 0) {
+        for (SObjectBox *b in [self allBoxes]) {
+            b.origin = NSMakePoint(b.origin.x + dx, b.origin.y + dy);
+        }
+    }
+    [self fitFrameToBoxes];
 }
 
-typedef enum ArcPositionStyle {
-    leftHandSide,
-    rightHandSide
-} ArcPositionStyle;
-
-static const float minSpacerSize = 5.0f;
-
-- (void)getHeightOfboxes:(NSArray *)boxes totalHeight:(float *)totalHeight heightWithSpacers:(float *)withSpacers {
-    float height = 0;
-    for (SObjectBox *box in boxes) {
-        height += [box size].height;
-    }
-    *totalHeight = height;
-    *withSpacers = height + (minSpacerSize * (boxes.count+2)) + 75; 
+- (NSArray<SObjectBox *> *)allBoxes {
+    NSMutableArray *all = [NSMutableArray arrayWithObject:centralBox];
+    if (foreignKeys) [all addObjectsFromArray:foreignKeys];
+    if (children) [all addObjectsFromArray:children];
+    return all;
 }
 
-- (float)layoutBoxesOnArc:(NSArray *)boxes position:(ArcPositionStyle)positionStyle {
-    float totalSize, totalSizeWithSpacers;
-    [self getHeightOfboxes:boxes totalHeight:&totalSize heightWithSpacers:&totalSizeWithSpacers];
-    NSSize visibleSize = self.superview.frame.size;
-    if (totalSizeWithSpacers >= visibleSize.height) {
-        visibleSize.height = totalSizeWithSpacers;
-    } 
-    NSRect bounds = self.bounds;
-    bounds.size.height = visibleSize.height;
-    float arcStartX = NSMidX(bounds) /2 * (positionStyle == leftHandSide ? 1 : 3);
-    float arcOuterX = NSMidX(bounds) /6 * (positionStyle == leftHandSide ? 1 : 11);
-    float spacerSize = MAX(minSpacerSize, (bounds.size.height - totalSize) / (1+[boxes count]));
-    NSPoint startingPos = NSMakePoint(arcStartX, spacerSize);
-    NSBezierPath *path = [NSBezierPath bezierPath];
-    [path moveToPoint:startingPos];
-    NSPoint controlPoint = NSMakePoint(arcOuterX, NSMidY(bounds));
-    [path curveToPoint:NSMakePoint(arcStartX, bounds.size.height - spacerSize) controlPoint1:controlPoint controlPoint2:controlPoint];
-    NSBezierPath *flatPath = path.bezierPathByFlatteningPath;
-    for (SObjectBox *box in boxes) {
-        NSSize boxSize = [box size];
-        box.origin = NSMakePoint(startingPos.x - (boxSize.width/2), startingPos.y);
-        startingPos.y += boxSize.height + spacerSize; 
-        startingPos.x = [flatPath xIntersectionForY:startingPos.y+(boxSize.height/2)];
+// Every box as wide as the widest one needs (titles and any fields showing).
+- (void)equalizeBoxWidths {
+    float widest = 0;
+    for (SObjectBox *b in [self allBoxes]) widest = MAX(widest, b.naturalWidth);
+    for (SObjectBox *b in [self allBoxes]) b.sharedWidth = widest;
+}
+
+// Grows the view (and, when a box went below or left of zero, slides everything back) so every
+// box can be scrolled to.
+- (void)fitFrameToBoxes {
+    static const CGFloat margin = 24;   // same as layoutBoxes (kCanvasMargin)
+    NSRect all = NSZeroRect;
+    for (SObjectBox *b in [self allBoxes]) all = NSIsEmptyRect(all) ? b.bounds : NSUnionRect(all, b.bounds);
+    if (NSIsEmptyRect(all)) return;
+    CGFloat shiftX = NSMinX(all) < margin ? margin - NSMinX(all) : 0;
+    CGFloat shiftY = NSMinY(all) < margin ? margin - NSMinY(all) : 0;
+    if (shiftX != 0 || shiftY != 0) {
+        for (SObjectBox *b in [self allBoxes]) b.origin = NSMakePoint(b.origin.x + shiftX, b.origin.y + shiftY);
+        all = NSOffsetRect(all, shiftX, shiftY);
     }
-    return visibleSize.height;
+    NSSize visible = self.superview.frame.size;
+    NSSize want = NSMakeSize(MAX(visible.width, NSMaxX(all) + margin), MAX(visible.height, NSMaxY(all) + margin));
+    if (!NSEqualSizes(want, self.frame.size)) [self setFrameSize:want];
+    [self scheduleFieldToolTipUpdate];
+    [self setNeedsDisplay:YES];
+}
+
+// A box in a column got taller or shorter (its top edge stayed put): move the boxes under it by
+// the same amount, so the gaps stay as they were and nothing overlaps. Only that column moves, so
+// boxes the user dragged elsewhere keep their place.
+- (void)box:(SObjectBox *)box changedHeightBy:(CGFloat)delta oldBottom:(CGFloat)oldBottom {
+    if (self.settingUpBoxes || delta == 0 || box == centralBox) return;
+    NSArray<SObjectBox *> *column = [foreignKeys containsObject:box] ? foreignKeys : ([children containsObject:box] ? children : nil);
+    for (SObjectBox *b in column) {
+        if (b == box) continue;
+        if (NSMidY(b.bounds) < oldBottom) b.origin = NSMakePoint(b.origin.x, b.origin.y - delta);
+    }
+}
+
+- (void)boxDidChangeLayout:(SObjectBox *)box {
+    if (self.settingUpBoxes || centralBox == nil) return;
+    [self equalizeBoxWidths];
+    [self fitFrameToBoxes];
+    // Keep the main box's title bar (and its + and -) on screen.
+    if (box == centralBox) [self scrollRectToVisible:NSInsetRect(centralBox.titleRect, -8, -8)];
+}
+
+// Straight columns: the objects the main one looks up to on the left, the ones that look up to it
+// on the right, each column centred on the main object. The gap leaves room for the edges.
+static const CGFloat kColumnGap = 140.0;
+static const CGFloat kRowGap = 12.0;
+static const CGFloat kCanvasMargin = 24.0;
+
+- (CGFloat)stackHeightOf:(NSArray<SObjectBox *> *)boxes {
+    CGFloat h = 0;
+    for (SObjectBox *b in boxes) h += b.size.height;
+    if (boxes.count > 1) h += kRowGap * (boxes.count - 1);
+    return h;
+}
+
+- (CGFloat)widestOf:(NSArray<SObjectBox *> *)boxes {
+    CGFloat w = 0;
+    for (SObjectBox *b in boxes) w = MAX(w, b.size.width);
+    return w;
+}
+
+- (void)stackBoxes:(NSArray<SObjectBox *> *)boxes atX:(CGFloat)x centredOnY:(CGFloat)cy {
+    CGFloat top = round(cy + [self stackHeightOf:boxes] / 2);
+    for (SObjectBox *b in boxes) {
+        top -= b.size.height;
+        b.origin = NSMakePoint(round(x), top);
+        top -= kRowGap;
+    }
 }
 
 - (void)layoutBoxes {
     NSSize cb = [centralBox size];
-    NSSize visibleSize = self.superview.frame.size;
-    if (cb.height + (minSpacerSize*2) > visibleSize.height) {
-        visibleSize.height = cb.height + (minSpacerSize*2);
-    } 
-    visibleSize.height = MAX(visibleSize.height, [self layoutBoxesOnArc:foreignKeys position:leftHandSide]);
-    visibleSize.height = MAX(visibleSize.height, [self layoutBoxesOnArc:children position:rightHandSide]);
-    [self setFrameSize:visibleSize];
-    NSRect bounds = self.bounds;
-    centralBox.origin = NSMakePoint(NSMidX(bounds) - (cb.width/2), NSMidY(bounds) - (cb.height/2));
+    CGFloat leftW = [self widestOf:foreignKeys], rightW = [self widestOf:children];
+    CGFloat leftH = [self stackHeightOf:foreignKeys], rightH = [self stackHeightOf:children];
+    NSSize visible = self.superview.frame.size;
+    // The main box is centred, so the canvas needs room for the wider side on both sides.
+    CGFloat side = MAX(foreignKeys.count ? kColumnGap + leftW : 0, children.count ? kColumnGap + rightW : 0);
+    CGFloat contentW = kCanvasMargin * 2 + cb.width + side * 2;
+    CGFloat contentH = kCanvasMargin * 2 + MAX(cb.height, MAX(leftH, rightH));
+    NSSize canvas = NSMakeSize(MAX(visible.width, contentW), MAX(visible.height, contentH));
+    [self setFrameSize:canvas];
+    CGFloat cx = round(canvas.width / 2), cy = round(canvas.height / 2);
+    centralBox.origin = NSMakePoint(round(cx - cb.width / 2), round(cy - cb.height / 2));
+    [self stackBoxes:foreignKeys atX:NSMinX(centralBox.bounds) - kColumnGap - leftW centredOnY:cy];
+    [self stackBoxes:children atX:NSMaxX(centralBox.bounds) + kColumnGap centredOnY:cy];
+    [self scheduleFieldToolTipUpdate];
     [self setNeedsDisplay:YES];
+}
+
+// MARK: - Hover documentation
+
+// The hover card replaces the system tooltip. Rects are not registered any more, the text is
+// looked up from the pointer; a change of layout just puts the card away.
+- (void)scheduleFieldToolTipUpdate {
+    [SXHoverCard hide];
+}
+
+// The text for a point in our coordinate space, and what it describes (the key).
+- (NSString *)hoverTextAtPoint:(NSPoint)point key:(id *)key {
+    SObjectBox *box = [self topBoxAtPoint:point];
+    if (box == nil || box.sobject == nil) return nil;
+    for (ZKDescribeField *f in [box fieldsToDisplay]) {
+        if (NSPointInRect(point, [box rectOfFieldPaddedToEdges:f.name])) {
+            *key = f;
+            return [f hoverText];
+        }
+    }
+    if (NSPointInRect(point, [box titleRect])) {
+        *key = box;
+        return [box.sobject hoverTextWithDescribe:box.sobject];
+    }
+    return nil;
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.hoverArea != nil) [self removeTrackingArea:self.hoverArea];
+    NSTrackingAreaOptions opts = NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect;
+    self.hoverArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:opts owner:self userInfo:@{@"hover": @YES}];
+    [self addTrackingArea:self.hoverArea];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    if (self.dragging || self.isPrinting) return;
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    id key = nil;
+    NSString *text = [self hoverTextAtPoint:p key:&key];
+    if (text.length > 0) [SXHoverCard showText:text forView:self key:key];
+    else [SXHoverCard hide];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    if (event.trackingArea == self.hoverArea) [SXHoverCard hide];
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (self.window == nil) [SXHoverCard hide];
 }
 
 // SchemaView
@@ -339,13 +451,21 @@ static const float minSpacerSize = 5.0f;
 }
 
 -(void)setCentralSObjectImpl:(ZKDescribeSObject *)s {
+    self.settingUpBoxes = YES;
     centralBox.sobject = s;
     centralBox.iconProvider = describes;
     relatedBoxes = [[NSMutableDictionary alloc] init];
     NSArray *fkSObjects = [self foreignKeySObjects];
     foreignKeys = [self createSObjectBoxes:fkSObjects withColor:foreignKeyColor];
     children = [self createSObjectBoxes:[self childSObjectsSkipping:fkSObjects] withColor:childRelColor];
+    self.settingUpBoxes = NO;
+    [self equalizeBoxWidths];
     [self layoutBoxes];
+    [self fitFrameToBoxes];
+    // A long column makes the canvas tall; start with the main object centred, its title in view.
+    NSRect v = self.visibleRect;
+    [self scrollPoint:NSMakePoint(NSMidX(centralBox.bounds) - NSWidth(v) / 2,
+                                  NSMaxY(centralBox.titleRect) + kCanvasMargin - NSHeight(v))];
 }
 
 - (void)setCentralSObject:(ZKDescribeSObject *)s {
@@ -382,38 +502,53 @@ static const float minSpacerSize = 5.0f;
     [self setNeedsDisplay:YES];
 }
 
--(BOOL)delegateMouseDown:(NSArray *)boxes withEvent:(NSEvent *)event{
-    for (SObjectBox *box in boxes) {
-        if ([box isHighlighted]) {
-            [box mouseDown:event];
-            return YES;
-        }
+// The topmost box under a point (children are drawn last, the main box first).
+- (SObjectBox *)topBoxAtPoint:(NSPoint)p {
+    if (centralBox.sobject == nil) return nil;   // nothing is drawn yet
+    for (SObjectBox *b in [[self allBoxes] reverseObjectEnumerator]) {
+        if (NSPointInRect(p, b.bounds)) return b;
     }
-    return NO;
-}
-
--(BOOL)delegateMouseUp:(NSArray *)boxes withEvent:(NSEvent *)event{
-    for (SObjectBox *box in boxes) {
-        if ([box isHighlighted]) {
-            [box mouseUp:event];
-            return YES;
-        }
-    }
-    return NO;
+    return nil;
 }
 
 - (void)mouseDown:(NSEvent *)event {
-    if ([centralBox isHighlighted])
-        [centralBox mouseDown:event];
-    else if (![self delegateMouseDown:children withEvent:event])
-        [self delegateMouseDown:foreignKeys withEvent:event];
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    SObjectBox *hit = [self topBoxAtPoint:p];
+    self.dragging = NO;
+    self.dragBox = (event.clickCount == 1 && hit != nil && !hit.isPointerOnWidget) ? hit : nil;
+    self.dragStart = p;
+    self.dragBoxOrigin = hit.origin;
+    // The press goes to the box on top at the pointer, the one the user sees.
+    self.pressedBox = hit;
+    [hit mouseDown:event];
+}
+
+// Boxes move only when dragged; a press without movement is still a click.
+- (void)mouseDragged:(NSEvent *)event {
+    SObjectBox *box = self.dragBox;
+    if (box == nil) return;
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    CGFloat dx = p.x - self.dragStart.x, dy = p.y - self.dragStart.y;
+    if (!self.dragging && hypot(dx, dy) < 3) return;
+    if (!self.dragging) [[NSCursor closedHandCursor] push];
+    self.dragging = YES;
+    box.origin = NSMakePoint(self.dragBoxOrigin.x + dx, self.dragBoxOrigin.y + dy);
+    [self autoscroll:event];
+    [self setNeedsDisplay:YES];
 }
 
 -(void)mouseUp:(NSEvent *)event {
-    if ([centralBox isHighlighted]) 
-        [centralBox mouseUp:event];
-    else if (![self delegateMouseUp:children withEvent:event])
-        [self delegateMouseUp:foreignKeys withEvent:event];
+    if (self.dragging) {
+        [NSCursor pop];
+        self.dragging = NO;
+        self.dragBox = nil;
+        [self fitFrameToBoxes];
+        return;
+    }
+    self.dragBox = nil;
+    SObjectBox *pressed = self.pressedBox;
+    self.pressedBox = nil;
+    [pressed mouseUp:event];
 }
 
 - (BOOL)mousePointerIsInsideRect:(NSRect)rect {

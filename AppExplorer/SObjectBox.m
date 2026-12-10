@@ -24,12 +24,12 @@
 #import <ZKSforce/ZKDescribeSObject.h>
 #import "FieldImportance.h"
 #import "PlusMinusWidget.h"
+#import "DesignTokens.h"
 
 static const float minimumWidth = 100.0;
 static const float borderWidth = 2.0;
-static const float radius = 8.0;
-static const float gradientAngle = 235.0;
-static const float plusMinusSize = 10.0;
+static const float radius = 6.0;   // SXRadiusMD
+static const float plusMinusSize = 12.0;
 static const float titleIconGap  = 6.0f;
 
 @interface SObjectBox ()
@@ -48,6 +48,7 @@ static const float titleIconGap  = 6.0f;
 @implementation SObjectBox
 
 @synthesize view=view;
+@synthesize naturalWidth=naturalWidth;
 
 -(instancetype)initWithFrame:(NSRect)frame andView:(SchemaView *)v {
     self = [super init];
@@ -60,13 +61,19 @@ static const float titleIconGap  = 6.0f;
     [paragraphStyle setParagraphStyle:[NSParagraphStyle defaultParagraphStyle]];
     paragraphStyle.alignment = NSTextAlignmentLeft;
     paragraphStyle.lineBreakMode = NSLineBreakByTruncatingTail;
-    float fieldFontSize = ([NSFont systemFontSizeForControlSize:NSControlSizeSmall] + [NSFont systemFontSizeForControlSize:NSControlSizeMini]) / 2;
-    fieldAttributes = @{ NSFontAttributeName:               [NSFont messageFontOfSize:fieldFontSize],
-                         NSForegroundColorAttributeName:    [NSColor blackColor],
-                         NSParagraphStyleAttributeName:     paragraphStyle};
-    
-    titleAttributes = @{ NSFontAttributeName:            [NSFont boldSystemFontOfSize:[NSFont systemFontSizeForControlSize:NSControlSizeSmall]],
-                         NSForegroundColorAttributeName: [NSColor whiteColor],
+    // Fields in the mono data face, the title in semibold sans, both in ink; dynamic colours
+    // resolve for the view's appearance when drawn.
+    fieldAttributes = @{ NSFontAttributeName:            [SXTokens data],
+                         NSForegroundColorAttributeName: [SXTokens ink],
+                         NSParagraphStyleAttributeName:  paragraphStyle};
+    fieldKeyAttributes = @{ NSFontAttributeName:            [SXTokens dataStrong],
+                            NSForegroundColorAttributeName: [SXTokens ink],
+                            NSParagraphStyleAttributeName:  paragraphStyle};
+    fieldRefAttributes = @{ NSFontAttributeName:            [SXTokens data],
+                            NSForegroundColorAttributeName: [SXTokens link],
+                            NSParagraphStyleAttributeName:  paragraphStyle};
+    titleAttributes = @{ NSFontAttributeName:            [SXTokens sans:13 weight:600],
+                         NSForegroundColorAttributeName: [SXTokens ink],
                          NSParagraphStyleAttributeName:  paragraphStyle};
     highlight = NO;
     NSPoint ppos = [self positionForPlusWidget];
@@ -74,13 +81,11 @@ static const float titleIconGap  = 6.0f;
     plusWidget = [[PlusMinusWidget alloc] initWithFrame:NSMakeRect(ppos.x, ppos.y, plusMinusSize, plusMinusSize) view:view andStyle:pmPlusButton];
     __weak SObjectBox *selfWeak = self;
     plusWidget.clickedBlock = ^() {
-        selfWeak.viewMode = selfWeak.viewMode+1;
-        [selfWeak.view layoutBoxes];
+        selfWeak.viewMode = selfWeak.viewMode+1;   // the view refits itself in boxDidChangeLayout:
     };
     minusWidget = [[PlusMinusWidget alloc] initWithFrame:NSMakeRect(mpos.x, mpos.y, plusMinusSize, plusMinusSize) view:view andStyle:pmMinusButton];
     minusWidget.clickedBlock = ^() {
         selfWeak.viewMode = selfWeak.viewMode-1;
-        [selfWeak.view layoutBoxes];
     };
     [self setTrackingRect];
     self.viewMode = vmImportantFields;
@@ -136,7 +141,21 @@ static const float titleIconGap  = 6.0f;
     viewMode = newMode;
     plusWidget.visible = viewMode != vmAllFields;
     minusWidget.visible = viewMode != vmTitleOnly;
+    CGFloat oldHeight = size.height, oldBottom = origin.y;
     [self recalcLayout];
+    [view box:self changedHeightBy:size.height - oldHeight oldBottom:oldBottom];
+    [view boxDidChangeLayout:self];
+}
+
+-(void)setSharedWidth:(float)w {
+    if (_sharedWidth == w) return;
+    _sharedWidth = w;
+    [self recalcLayout];
+}
+
+-(BOOL)isPointerOnWidget {
+    return (plusWidget.visible && [plusWidget state] != pmOutside) ||
+           (minusWidget.visible && [minusWidget state] != pmOutside);
 }
 
 - (NSColor *)color {
@@ -156,7 +175,7 @@ static const float titleIconGap  = 6.0f;
 }
 
 - (void)setOrigin:(NSPoint)point {
-    origin = point;
+    origin = NSMakePoint(round(point.x), round(point.y));
     [self resetTrackingRect];
     [self positionPlusMinusWidgets];
     [view setNeedsDisplay:YES];
@@ -207,14 +226,21 @@ static const float titleIconGap  = 6.0f;
     return sz.height;
 }
 
--(NSPoint)positionForMinusWidget {
-    NSPoint plus = [self positionForPlusWidget];
-    return NSMakePoint(plus.x - plusMinusSize, plus.y);
+-(NSRect)titleRect {
+    NSRect b = [self bounds];
+    float th = [self titleHeight] + borderWidth * 6;
+    return NSMakeRect(b.origin.x, NSMaxY(b) - th, b.size.width, th);
 }
 
+-(NSPoint)positionForMinusWidget {
+    NSPoint plus = [self positionForPlusWidget];
+    return NSMakePoint(plus.x - plusMinusSize - 2, plus.y);
+}
+
+// Both controls sit at the right of the title bar, centred in it.
 -(NSPoint)positionForPlusWidget {
-    NSRect frame = [self bounds];
-    return NSMakePoint(NSMaxX(frame) - plusMinusSize - borderWidth*2, NSMaxY(frame) - [self titleHeight] - plusMinusSize - borderWidth*5);
+    NSRect head = [self titleRect];
+    return NSMakePoint(NSMaxX(head) - plusMinusSize - borderWidth*3, round(NSMidY(head) - plusMinusSize/2));
 }
 
 -(void)positionPlusMinusWidgets {
@@ -227,26 +253,36 @@ static const float titleIconGap  = 6.0f;
     NSMutableDictionary *positions = [NSMutableDictionary dictionary];
     NSSize titleTextSz = [[self title] sizeWithAttributes:titleAttributes];
     NSSize titleIconSz = [iconProvider iconForType:sobject.name].size;
-    float iconPlusGap = titleIconSz.width > 0 ? titleIconSz.width + titleIconGap : 0;
-    float newWidth = MAX(minimumWidth, titleTextSz.width + iconPlusGap + borderWidth*3);
-    // borderWidth 3 in use, 2 for padding between edges
-    float newHeight = borderWidth*2;
+    // The icon always draws at 16pt (drawBoxAndTitle), whatever the image's own size.
+    float iconPlusGap = titleIconSz.width > 0 ? 16 + titleIconGap : 0;
+    // Same parts as drawBoxAndTitle: inset, icon, title, a 4pt gap, the - and +, inset.
+    float newWidth = MAX(minimumWidth, borderWidth*3 + iconPlusGap + ceil(titleTextSz.width) + 1 + 4 + plusMinusSize*2 + 2 + borderWidth*3);
+    // Title-only boxes are all title bar; boxes with fields get 4pt below the last field.
+    float newHeight = fieldsToDisplay.count ? borderWidth*2 : 0;
     for (ZKDescribeField *field in fieldsToDisplay) {
         NSSize fieldSz = [field.name sizeWithAttributes:fieldAttributes];
-        newWidth = MAX(newWidth, fieldSz.width + borderWidth*4);
-        NSRect fieldRect = NSMakeRect(borderWidth*2, newHeight, fieldSz.width, fieldSz.height);
+        newWidth = MAX(newWidth, fieldSz.width + borderWidth*6);
+        NSRect fieldRect = NSMakeRect(borderWidth*3, newHeight, fieldSz.width, fieldSz.height);
         positions[field.name] = [NSValue valueWithRect:fieldRect];
         newHeight += fieldSz.height;
     }
-    newHeight += titleTextSz.height + borderWidth *4;
-    // recalc frame posn, leaving it centered where it used to be.
-    origin.x -= (newWidth - size.width) /2;
-    origin.y -= (newHeight - size.height) /2;
+    if (fieldsToDisplay.count) newHeight += borderWidth*2;   // a 4pt gap under the title bar's hairline
+    newHeight += titleTextSz.height + borderWidth *6;   // the title bar: text plus 6pt above and below
+    newWidth = ceil(newWidth);
+    newHeight = ceil(newHeight);
+    naturalWidth = newWidth;
+    newWidth = MAX(newWidth, self.sharedWidth);
+    // recalc frame posn, leaving it centered horizontally where it used to be (on whole points, so lines stay sharp).
+    origin.x = round(origin.x - (newWidth - size.width) /2);
+    // Vertically the top edge stays put, so the title bar (and its - and +) never moves under the
+    // pointer; SchemaView moves the boxes below to make room.
+    if (size.height > 0) origin.y = round(origin.y - (newHeight - size.height));
     size.width = newWidth;
     size.height = newHeight;
     fieldRects = positions;
     [self positionPlusMinusWidgets];
     [self resetTrackingRect];    
+    [view scheduleFieldToolTipUpdate];
     [view setNeedsDisplay:YES];
 }
 
@@ -270,8 +306,12 @@ static const float titleIconGap  = 6.0f;
 }
 
 -(void)drawFieldsToDisplay:(NSRect)rect {
-    for (ZKDescribeField *field in fieldsToDisplay) 
-        [field.name drawInRect:[self rectToDrawField:field.name] withAttributes:fieldAttributes];
+    for (ZKDescribeField *field in fieldsToDisplay) {
+        NSDictionary *a = [field.name isEqualToString:@"Id"] ? fieldKeyAttributes
+                        : [field.type isEqualToString:@"reference"] ? fieldRefAttributes
+                        : fieldAttributes;
+        [field.name drawInRect:[self rectToDrawField:field.name] withAttributes:a];
+    }
 }
 
 - (NSBezierPath *)titlePathWithinRect:(NSRect)rect cornerRadius:(float)cRadius titleRect:(NSRect)titleRect {
@@ -296,53 +336,49 @@ static const float titleIconGap  = 6.0f;
     return path;
 }
 
+// Design system node: surface fill, 1pt line-strong border, SXRadiusMD corners, a title bar with
+// a hairline under it. The main (focus) object has an accent-ink border and an accent-soft title
+// bar; the box under the pointer gets the accent-ink border too.
 -(void)drawBoxAndTitle:(NSRect)rect {
-    // Construct rounded rect path
     NSRect boxRect = [self bounds];
-    NSRect bgRect = NSInsetRect(boxRect, borderWidth / 2.0, borderWidth / 2.0);
-    bgRect = NSIntegralRect(bgRect);
-    bgRect.origin.x += 0.5;
-    bgRect.origin.y += 0.5;
-
+    NSRect bgRect = NSInsetRect(NSIntegralRect(boxRect), 0.5, 0.5);
     NSBezierPath *bgPath = [NSBezierPath bezierPathWithRoundedRect:bgRect xRadius:radius yRadius:radius];
-    
-    // Draw gradient background
-    NSGraphicsContext *nsContext = [NSGraphicsContext currentContext];
-    [nsContext saveGraphicsState];
-    [bgPath addClip];
-    NSGradient *gradient = [[NSGradient alloc] initWithStartingColor:gradientStartColor endingColor:gradientEndColor];
-    NSRect gradientRect = bgPath.bounds;
-    [gradient drawInRect:gradientRect angle:gradientAngle];
-    [nsContext restoreGraphicsState];
-    
-    // Create drawing rectangle for title
+    BOOL focus = (view.centralBox == self);
+
+    [[SXTokens surface] setFill];
+    [bgPath fill];
+
+    NSRect head = [self titleRect];
+    if (focus) {
+        NSGraphicsContext *ctx = [NSGraphicsContext currentContext];
+        [ctx saveGraphicsState];
+        [bgPath addClip];
+        [[SXTokens accentSoft] setFill];
+        NSRectFill(head);
+        [ctx restoreGraphicsState];
+    }
+    if (fieldsToDisplay.count > 0) {
+        [[SXTokens line] setFill];
+        NSRectFill(NSMakeRect(NSMinX(bgRect), NSMinY(head), NSWidth(bgRect), 1.0));
+    }
+    bgPath.lineWidth = 1.0;
+    [((focus || highlight) ? [SXTokens accentInk] : [SXTokens lineStrong]) setStroke];
+    [bgPath stroke];
+
+    // Icon (16pt) then the title, both centred in the title bar.
     NSImage *titleIcon = [iconProvider iconForType:sobject.name];
-    NSSize titleIconSize = titleIcon.size;
-    float iconOffset = titleIcon == nil ? 0 : titleIconSize.width + titleIconGap;
-    float titleHInset = borderWidth * 2;
-    float titleVInset = borderWidth;
+    static const CGFloat iconSize = 16.0;
+    CGFloat x = NSMinX(boxRect) + borderWidth * 3;
+    if (titleIcon != nil) {
+        NSRect iconRect = NSMakeRect(x, round(NSMidY(head) - iconSize / 2), iconSize, iconSize);
+        [titleIcon drawInRect:iconRect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0 respectFlipped:YES hints:nil];
+        x += iconSize + titleIconGap;
+    }
     NSString *title = [self title];
     NSSize titleSize = [title sizeWithAttributes:titleAttributes];
-    NSRect titleRect = NSMakeRect(boxRect.origin.x + titleHInset + iconOffset,
-                                  boxRect.origin.y + boxRect.size.height - titleSize.height - (titleVInset * 2.0), 
-                                  titleSize.width + borderWidth, 
-                                  titleSize.height);
-    titleRect.size.width = MIN(titleRect.size.width, boxRect.size.width - (2.0 * titleHInset));
-    [borderColor set];
-    // Draw title background
-    [[self titlePathWithinRect:bgRect cornerRadius:radius titleRect:titleRect] fill];
-    // Draw rounded rect around entire box
-    bgPath.lineWidth = borderWidth;
-    [bgPath stroke];
-    // Draw title text
+    CGFloat maxTitleWidth = NSMaxX(boxRect) - x - (4 + plusMinusSize * 2 + 2 + borderWidth * 3);
+    NSRect titleRect = NSMakeRect(x, round(NSMidY(head) - titleSize.height / 2), MAX(0, MIN(titleSize.width + 1, maxTitleWidth)), titleSize.height);
     [title drawInRect:titleRect withAttributes:titleAttributes];
-    // Draw title icon if we have one
-    if (titleIcon != nil) {
-        NSRect iconRect = titleRect;
-        iconRect.origin.x -= iconOffset;
-        iconRect.size.width = titleIconSize.width;
-        [titleIcon drawInRect:iconRect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0 respectFlipped:YES hints:nil];
-    }
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -371,7 +407,8 @@ static const float titleIconGap  = 6.0f;
     if (highlight == newValue) return;
     highlight = newValue;
     [self updateColors];
-    [view setNeedsDisplayInRect:[self bounds]];
+    // The box's edges run across the canvas and change colour with it.
+    [view setNeedsDisplay:YES];
 }
 
 -(void)setTrackingRect {
@@ -389,16 +426,17 @@ static const float titleIconGap  = 6.0f;
 }
 
 -(void)mouseUp:(NSEvent *)event {
-    if ([plusWidget state] == pmDown)
+    if (plusWidget.visible && [plusWidget state] == pmDown)
         [plusWidget mouseUp:event];
-    else if ([minusWidget state] == pmDown)
+    else if (minusWidget.visible && [minusWidget state] == pmDown)
         [minusWidget mouseUp:event];
 }
 
 -(void)mouseDown:(NSEvent *)event {
-    if ([plusWidget state] == pmInside)
+    // Hidden controls still sit in the title bar; only visible ones take the press.
+    if (plusWidget.visible && [plusWidget state] == pmInside)
         [plusWidget mouseDown:event];
-    else if ([minusWidget state] == pmInside)
+    else if (minusWidget.visible && [minusWidget state] == pmInside)
         [minusWidget mouseDown:event];
     else if (event.clickCount == 2)
         [view setCentralSObject:sobject withRipplePoint:[self centerPoint]];

@@ -22,6 +22,9 @@
 #import "BaseUserBasedController.h"
 #import "QueryTextListView.h"
 
+// Posted (object: the controller) whenever the recent list changes or is loaded for a user.
+extern NSString *const QueryListDidChangeNotification;
+
 // This manages the recent queries list/window
 
 @interface QueryListController : BaseWindowToggleController {
@@ -31,5 +34,13 @@
 @property (weak) id<QueryTextListViewDelegate> delegate;
 
 -(void)addQuery:(NSString *)soql;
+
+
+// YES once the list is shown in the window's Query Builder panel: the floating panel never opens,
+// and windowVisible just records whether the Query Builder is showing.
+@property (assign) BOOL docked;
+
+// Newest first.
+-(NSArray<NSString *> *)recentQueries;
 
 @end

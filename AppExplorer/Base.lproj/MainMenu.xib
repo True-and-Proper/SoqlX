@@ -15,10 +15,10 @@
         <customObject id="-3" userLabel="Application" customClass="NSObject"/>
         <menu title="MainMenu" systemMenu="main" id="29" userLabel="MainMenu">
             <items>
-                <menuItem title="SoqlXplorer" id="56">
-                    <menu key="submenu" title="SoqlXplorer" systemMenu="apple" id="57">
+                <menuItem title="SoqlX Rebooted" id="56">
+                    <menu key="submenu" title="SoqlX Rebooted" systemMenu="apple" id="57">
                         <items>
-                            <menuItem title="About SoqlXplorer" id="58">
+                            <menuItem title="About SoqlX Rebooted" id="58">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="orderFrontStandardAboutPanel:" target="-2" id="142"/>
@@ -27,9 +27,9 @@
                             <menuItem isSeparatorItem="YES" id="196">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Preferences…" keyEquivalent="," id="129">
+                            <menuItem title="Settings…" keyEquivalent="," id="129">
                                 <connections>
-                                    <action selector="makeKeyAndOrderFront:" target="343" id="1680"/>
+                                    <action selector="showPreferences:" target="1677" id="1680"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="143">
@@ -41,7 +41,7 @@
                             <menuItem isSeparatorItem="YES" id="144">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Hide SoqlXplorer" keyEquivalent="h" id="134">
+                            <menuItem title="Hide SoqlX Rebooted" keyEquivalent="h" id="134">
                                 <connections>
                                     <action selector="hide:" target="-2" id="152"/>
                                 </connections>
@@ -60,7 +60,7 @@
                             <menuItem isSeparatorItem="YES" id="149">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Quit SoqlXplorer" keyEquivalent="q" id="136">
+                            <menuItem title="Quit SoqlX Rebooted" keyEquivalent="q" id="136">
                                 <connections>
                                     <action selector="terminate:" target="-2" id="139"/>
                                 </connections>
@@ -274,20 +274,61 @@
                                     <action selector="queryMore:" target="-1" id="5OO-bu-3EB"/>
                                 </connections>
                             </menuItem>
+                            <menuItem isSeparatorItem="YES" id="snp-se-p01"/>
+                            <menuItem title="Insert Snippet" id="snp-mi-t01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Insert Snippet" id="snp-mn-u01" userLabel="SnippetsMenu">
+                                    <items>
+                                        <menuItem title="Loading…" enabled="NO" id="snp-mi-l01">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                        </menuItem>
+                                    </items>
+                                    <connections>
+                                        <outlet property="delegate" destination="1677" id="snp-ou-d01"/>
+                                    </connections>
+                                </menu>
+                            </menuItem>
+                        </items>
+                    </menu>
+                </menuItem>
+                <menuItem title="View" id="vw-mi-t01">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <menu key="submenu" title="View" id="vw-mn-u01">
+                        <items>
+                            <menuItem title="Appearance" id="vw-ap-t01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Appearance" id="vw-ap-m01">
+                                    <items>
+                                        <menuItem title="Match System" tag="0" id="vw-ap-i00">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="setAppearanceFromMenu:" target="1677" id="vw-ap-a00"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Light" tag="1" id="vw-ap-i01">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="setAppearanceFromMenu:" target="1677" id="vw-ap-a01"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Dark" tag="2" id="vw-ap-i02">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="setAppearanceFromMenu:" target="1677" id="vw-ap-a02"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
                         </items>
                     </menu>
                 </menuItem>
                 <menuItem title="Help" id="103">
                     <menu key="submenu" title="Help" id="106">
                         <items>
-                            <menuItem title="Soql Xplorer Help" keyEquivalent="?" id="111">
+                            <menuItem title="SoqlX Rebooted Help" keyEquivalent="?" id="111">
                                 <connections>
                                     <action selector="launchHelp:" target="1677" id="1679"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Check For Updates" id="341">
-                                <connections>
-                                    <action selector="checkForUpdates:" target="340" id="342"/>
                                 </connections>
                             </menuItem>
                         </items>
@@ -296,7 +337,6 @@
             </items>
             <point key="canvasLocation" x="-1076" y="-230"/>
         </menu>
-        <customObject id="340" userLabel="SUUpdater" customClass="SUUpdater"/>
         <window title="Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="prefs" animationBehavior="default" id="343" userLabel="Preferences">
             <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
             <rect key="contentRect" x="710" y="756" width="435" height="457"/>
@@ -645,7 +685,11 @@ Gw
             <point key="canvasLocation" x="-1202.5" y="110.5"/>
         </window>
         <userDefaultsController representsSharedInstance="YES" id="354" userLabel="Shared Defaults"/>
-        <customObject id="1677" userLabel="App Delegate" customClass="AppDelegate"/>
+        <customObject id="1677" userLabel="App Delegate" customClass="AppDelegate">
+            <connections>
+                <outlet property="prefsWindow" destination="343" id="pf-ou-t01"/>
+            </connections>
+        </customObject>
         <customObject id="iTj-eg-Czi" userLabel="OAuthManager" customClass="OAuthMenuManager">
             <connections>
                 <outlet property="menu" destination="qiJ-Ab-pR7" id="28L-b6-Cdj"/>

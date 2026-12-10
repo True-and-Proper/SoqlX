@@ -27,6 +27,10 @@
 #import "SObjectSortDescriptor.h"
 #import "TStamp.h"
 #import "ZKQueryResult+Display.h"
+#import "ResultTextCell.h"
+#import "SalesforceIds.h"
+#import "DesignTokens.h"
+#import "DesignTokens.h"
 
 
 const NSInteger MIN_WIDTH = 40;
@@ -61,6 +65,10 @@ const NSInteger DEF_ID_WIDTH = 165;
     }
     [buffer appendString:s];
     [buffer appendString:@"\n"];
+}
+
+-(void)addWidth:(CGFloat)width {
+    [vals addObject:@(width)];
 }
 
 -(void)measureStrings {
@@ -121,11 +129,20 @@ const NSInteger DEF_ID_WIDTH = 165;
 - (instancetype)initForTableView:(NSTableView *)view {
     self = [super init];
     table = view;
+    if (table != nil) {
+        table.usesAlternatingRowBackgroundColors = NO;
+        table.gridStyleMask = NSTableViewGridNone;
+        table.rowHeight = [SXTokens rowHeight];
+        table.backgroundColor = [SXTokens surface];
+        table.intercellSpacing = NSMakeSize(3, 0);
+        table.selectionHighlightStyle = NSTableViewSelectionHighlightStyleRegular;
+    }
     return self;
 }
 
 - (void)dealloc {
     [wrapper removeObserver:self forKeyPath:@"hasCheckedRows"];
+    [wrapper removeObserver:self forKeyPath:@"checkedRowCount"];
 }
 
 - (ZKQueryResult *)queryResult {
@@ -140,10 +157,21 @@ const NSInteger DEF_ID_WIDTH = 165;
     return [wrapper hasCheckedRows];
 }
 
+-(NSUInteger)checkedRowCount {
+    return [wrapper checkedRowCount];
+}
+
+-(void)setInstanceHost:(NSString *)host {
+    _instanceHost = [host copy];
+    wrapper.instanceHost = _instanceHost;
+}
+
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     if (object == wrapper) {
         [self willChangeValueForKey:@"hasCheckedRows"];
         [self didChangeValueForKey:@"hasCheckedRows"];
+        [self willChangeValueForKey:@"checkedRowCount"];
+        [self didChangeValueForKey:@"checkedRowCount"];
     }
 }
 
@@ -164,10 +192,15 @@ const NSInteger DEF_ID_WIDTH = 165;
 - (void)setQueryResult:(ZKQueryResult *)qr {
     if (qr == wrapper.queryResult) return;
     [wrapper removeObserver:self forKeyPath:@"hasCheckedRows"];
+    [wrapper removeObserver:self forKeyPath:@"checkedRowCount"];
     [self willChangeValueForKey:@"hasCheckedRows"];
+    [self willChangeValueForKey:@"checkedRowCount"];
     wrapper = [[EditableQueryResultWrapper alloc] initWithQueryResult:qr];
+    wrapper.instanceHost = self.instanceHost;
+    [self didChangeValueForKey:@"checkedRowCount"];
     [self didChangeValueForKey:@"hasCheckedRows"];
     [wrapper addObserver:self forKeyPath:@"hasCheckedRows" options:0 context:nil];
+    [wrapper addObserver:self forKeyPath:@"checkedRowCount" options:0 context:nil];
 
     [table tableColumnWithIdentifier:ERROR_COLUMN_IDENTIFIER].hidden = TRUE;
     NSArray<NSString*>* cols = [self createTableColumns:qr];
@@ -260,6 +293,10 @@ const NSInteger DEF_ID_WIDTH = 165;
     c.identifier = identifier;
     c.title = label;
     c.editable = YES;
+    ResultTextCell *cell = [[ResultTextCell alloc] initTextCell:@""];
+    [cell setEditable:YES];
+    cell.linkColumn = [SalesforceIds isIdColumn:identifier];
+    c.dataCell = cell;
     c.minWidth = MIN_WIDTH;
     c.width = width;
     c.resizingMask = NSTableColumnUserResizingMask | NSTableColumnAutoresizingMask;
@@ -363,7 +400,12 @@ const NSInteger DEF_ID_WIDTH = 165;
             NSArray<NSString*>* colPath = [col.identifier componentsSeparatedByString:@"."];
             for (int r = 0 ; r < qr.records.count; r++) {
                 id v = [qr columnPathDisplayValue:colPath atRow:r];
-                if (v != nil) {
+                if ([v isKindOfClass:[ZKQueryResult class]]) {
+                    // Child rows draw as an icon, not as text: measuring the object's description
+                    // ("<ZKQueryResult: 0x...>") made the column far wider than it needs. The
+                    // column keeps the default width.
+                    [col addWidth:DEF_WIDTH - colSpacing];
+                } else if (v != nil) {
                     [col add:[v description]];
                 }
             }
@@ -452,11 +494,17 @@ const NSInteger DEF_ID_WIDTH = 165;
 }
 
 -(NSFont*)tableCellFont {
-    // TODO, better answer to this?
-    NSTableColumn *dummy = [[NSTableColumn alloc] init];
-    NSCell *dummyCell = dummy.dataCell;
-    NSFont *font = dummyCell.font;
-    return font;
+    // Columns are measured in the font most cells draw with (Ids, numbers, dates are mono data;
+    // free text is the sans body at the same size), at the text size chosen in Settings.
+    return [SXTokens scaled:[SXTokens data]];
+}
+
+-(void)applyDisplaySettings {
+    NSTableView *t = self.table;
+    CGFloat h = [SXTokens rowHeight];
+    if (t == nil) return;
+    if (t.rowHeight != h) t.rowHeight = h;
+    [t reloadData];
 }
 
 @end

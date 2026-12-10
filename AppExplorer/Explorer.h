@@ -37,8 +37,11 @@
 @class QueryResultTable;
 @class ApexController;
 @class ZKTextView;
+@class ShellView;
+@class OrgInfo;
+@class EmptyStateView;
 
-@interface Explorer : NSObject<EditableQueryResultWrapperDelegate, NSWindowDelegate, NSTabViewDelegate, QueryTextListViewDelegate, ZKLoginControllerDelegate, ZKBaseClientDelegate, DescriberDelegate>
+@interface Explorer : NSObject<EditableQueryResultWrapperDelegate, NSWindowDelegate, NSTabViewDelegate, QueryTextListViewDelegate, ZKLoginControllerDelegate, ZKBaseClientDelegate, DescriberDelegate, NSToolbarDelegate>
 {
     // old world order, needs modernizing
     IBOutlet NSOutlineView          *describeList;
@@ -86,6 +89,29 @@
 - (IBAction)filterSObjectListView:(id)sender;
 - (IBAction)updateDetailsRecentSelection:(id)sender;
 - (IBAction)refreshMetadata:(id)sender;
+// Shows the Settings page in this window, scrolled to a section (nil keeps the position).
+- (void)showSettingsSection:(NSString *)identifier;
+// Inserts the SoqlSnippet in the sender's representedObject into the query editor at the
+// insertion point (replacing the selection, or the whole text if the editor is empty).
+- (IBAction)insertSnippet:(id)sender;
+
+// Wraps the window's content in the design system shell (title bar, nav rail, inspector).
+// Called once by the window controller after the nib has loaded.
+- (void)installShell;
+@property (strong) ShellView *shell;
+// What the org told us at login (nil until the Organization query completes).
+@property (strong) OrgInfo *orgInfo;
+@property (strong) NSButton *sidebarFilterButton;   // filter menu button above the object tree
+@property (strong) NSButton *sidebarRefreshButton;  // refresh metadata, beside the filter button
+
+// Run honours this ("Include deleted and archived"), going through queryAll when set.
+@property (assign) BOOL includeDeleted;
+// Per-org safety, from OrgSettings for the current org. Deletes are allowed when the org isn't
+// known yet (same as before); read-only blocks in-grid edits and anonymous Apex too.
+@property (readonly) BOOL deletesAllowed;
+@property (readonly) BOOL writesAllowed;
+// "Delete 3 records", for the results footer.
+@property (readonly) NSString *deleteButtonTitle;
 
 // If not nil the soql query is asocicated with a file. i.e. it was loaded from, or saved to.
 @property (strong) NSURL *queryFilename;
@@ -98,6 +124,8 @@
 
 @property (strong) NSString *statusText;
 @property (strong) NSString *apiCallCountText;
+// Fraction (0..1) of the org's daily API request limit that has been used, for the status bar meter.
+@property (assign) double apiCallsFraction;
 @property (assign) BOOL schemaViewIsActive;
 @property (strong) NSString *selectedTabViewIdentifier;
 
@@ -113,6 +141,7 @@
 
 @property (readonly) BOOL hasSelectedForDelete;
 @property (readonly) BOOL canQueryMore;
+@property (readonly) BOOL canDownloadResults;
 @property (readonly, copy) NSArray *SObjects;
 @property (readonly, strong) DescribeListDataSource *describeDataSource;
 @property (readonly, strong) NSString *selectedSObjectName;

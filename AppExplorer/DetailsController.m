@@ -23,8 +23,13 @@
 #import "NSWindow_additions.h"
 #import "NSTableView_additions.h"
 #import "DataSources.h"
+#import "Shell/ShellView.h"
+#import "DesignTokens.h"
+#import <objc/runtime.h>
 
 static NSString *SHOWING_DETAILS = @"details";
+
+static const void *kBaseFontKey = &kBaseFontKey;
 
 @implementation DetailsController
 
@@ -55,15 +60,79 @@ static NSString *SHOWING_DETAILS = @"details";
     aValue.onChange = ^void(DetailDataSource*ds) {
         [self->detailsTable reloadData];
     };
+    if (self.windowVisible) self.inspectorHost.inspectorTitle.stringValue = self.title ?: @"";
 }
 
 - (void)setIcon:(NSImage *)image {
+    if (self.inspectorHost != nil) {
+        // docked in the main window, which has no document icon.
+        return;
+    }
     detailsTable.window.representedURL = [NSURL fileURLWithPath:self.title];
     [detailsTable.window standardWindowButton:NSWindowDocumentIconButton].image = image;
 }
 
+- (void)dockInInspector:(ShellView *)shell {
+    NSScrollView *sv = detailsTable.enclosingScrollView;
+    if (sv == nil || shell == nil) {
+        return;
+    }
+    [sv removeFromSuperview];
+    sv.translatesAutoresizingMaskIntoConstraints = NO;
+    sv.borderType = NSNoBorder;
+    NSView *container = shell.inspectorContainer;
+    [container addSubview:sv];
+    [NSLayoutConstraint activateConstraints:@[
+        [sv.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [sv.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [sv.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [sv.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+    ]];
+    // Values take whatever width the inspector has (it can be dragged wider); anything still
+    // cut off shows in full on hover.
+    detailsTable.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
+    detailsTable.allowsExpansionToolTips = YES;
+    [detailsTable sizeLastColumnToFit];
+    self.inspectorHost = shell;
+    // Which panel the column shows (Details or Query Builder) is up to the Explorer.
+}
+
+-(NSView *)inspectorContentView {
+    return detailsTable.enclosingScrollView;
+}
+
+-(void)setWindowVisible:(BOOL)windowVisible updateWindow:(BOOL)updateWindow {
+    if (self.inspectorHost == nil) {
+        [super setWindowVisible:windowVisible updateWindow:updateWindow];
+        return;
+    }
+    // Docked: the Explorer watches windowVisible and shows or hides the column.
+    [super setWindowVisible:windowVisible updateWindow:NO];
+}
+
 - (IBAction) copy:(id)sender {
     [detailsTable zkCopyTableDataToClipboard];
+}
+
+- (void)applyTextScale {
+    if (detailsTable == nil) return;
+    // The nib's sizes are the 1.0 scale; remember them the first time through.
+    NSNumber *baseRow = objc_getAssociatedObject(detailsTable, kBaseFontKey);
+    if (baseRow == nil) {
+        baseRow = @(detailsTable.rowHeight);
+        objc_setAssociatedObject(detailsTable, kBaseFontKey, baseRow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        for (NSTableColumn *c in detailsTable.tableColumns) {
+            NSCell *cell = c.dataCell;
+            if (cell.font != nil) objc_setAssociatedObject(c, kBaseFontKey, cell.font, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    CGFloat scale = [SXTokens textScale];
+    for (NSTableColumn *c in detailsTable.tableColumns) {
+        NSFont *base = objc_getAssociatedObject(c, kBaseFontKey);
+        if (base != nil) ((NSCell *)c.dataCell).font = [SXTokens scaled:base];
+    }
+    detailsTable.rowHeight = ceil(baseRow.doubleValue * MAX(1.0, scale));
+    [detailsTable reloadData];
 }
 
 @end

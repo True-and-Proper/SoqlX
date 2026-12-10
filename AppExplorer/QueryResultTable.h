@@ -46,8 +46,14 @@
 @property describeProvider describer;
 
 @property (readonly) BOOL hasCheckedRows;
+@property (readonly) NSUInteger checkedRowCount;
+
+// host used to build record URLs for Id cells; forwarded to the wrapper.
+@property (copy, nonatomic) NSString *instanceHost;
 
 -(void)showHideErrorColumn;
+// Re-reads density and text size (Settings, Appearance). Column widths follow on the next query.
+-(void)applyDisplaySettings;
 -(void)addQueryMoreResults:(ZKQueryResult *)queryResult;
 
 @end
@@ -79,6 +85,8 @@
 -(instancetype)init NS_UNAVAILABLE;
 
 -(void)add:(NSString *)s;
+// Counts a cell that needs this much width whatever its text, e.g. the icon shown for child rows.
+-(void)addWidth:(CGFloat)width;
 -(ColumnResult*)resultsWithOffset:(NSInteger)pad;
 
 @end

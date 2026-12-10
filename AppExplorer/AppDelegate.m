@@ -29,6 +29,8 @@
 #import "SessionIdAuthInfo.h"
 #import "Defaults.h"
 #import "TStamp.h"
+#import "SnippetLibrary.h"
+#import "DesignTokens.h"
 
 @interface ZKOAuthInfo(params)
 +(NSDictionary*)decodeParams:(NSString*)fragment error:(NSError **)err;
@@ -57,6 +59,13 @@
     defaults[PREF_SOQL_POPUP_COMPLETIONS] = @YES;
     defaults[PREF_SOQL_UPPERCASE_KEYWORDS] = @YES;
     defaults[PREF_BRACES_MISMATCH_BEEP] = @YES;
+    defaults[PREF_APPEARANCE] = @"system";
+    defaults[PREF_DENSITY] = @"compact";
+    defaults[PREF_TEXT_SCALE] = @1.0;
+    defaults[PREF_CONFIRM_ALL_DELETES] = @NO;
+    defaults[PREF_BEAUTIFY_INDENT] = @"4";
+    defaults[PREF_BEAUTIFY_FIELD_PER_LINE] = @YES;
+    defaults[PREF_BEAUTIFY_CONDITION_PER_LINE] = @YES;
     defaults[DEF_LOGIN_MRU] = @[];
     
     NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
@@ -72,9 +81,43 @@
         [NSFont setUserFixedPitchFont:font];
         [defs setObject:@0 forKey:PREF_TEXT_SIZE];
     } else {
+        // AppKit stores the user's fixed pitch font choice under NSFixedPitchFont. If there isn't one,
+        // the user has never picked a font, so default to the design system's code face.
+        if ([defs objectForKey:@"NSFixedPitchFont"] == nil && [SXTokens bundledFontsAvailable]) {
+            [NSFont setUserFixedPitchFont:[SXTokens code]];
+        }
         font = [NSFont userFixedPitchFontOfSize:0];
         NSLog(@"Using edit font %@", font);
     }
+}
+
+// MARK: - Appearance
+
++(void)applyAppearancePreference {
+    NSString *pref = [[NSUserDefaults standardUserDefaults] stringForKey:PREF_APPEARANCE];
+    NSAppearance *a = nil;
+    if ([pref isEqualToString:@"light"]) {
+        a = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    } else if ([pref isEqualToString:@"dark"]) {
+        a = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    }
+    NSApp.appearance = a;   // nil follows the system setting
+}
+
+- (IBAction)setAppearanceFromMenu:(id)sender {
+    NSInteger tag = [sender respondsToSelector:@selector(tag)] ? [sender tag] : 0;
+    NSString *pref = tag == 1 ? @"light" : tag == 2 ? @"dark" : @"system";
+    [[NSUserDefaults standardUserDefaults] setObject:pref forKey:PREF_APPEARANCE];
+    [AppDelegate applyAppearancePreference];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(setAppearanceFromMenu:)) {
+        NSString *pref = [[NSUserDefaults standardUserDefaults] stringForKey:PREF_APPEARANCE];
+        NSInteger current = [pref isEqualToString:@"light"] ? 1 : [pref isEqualToString:@"dark"] ? 2 : 0;
+        item.state = item.tag == current ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    return YES;
 }
 
 -(instancetype)init {
@@ -89,6 +132,53 @@
 - (IBAction)launchHelp:(id)sender {
     NSString *help = [NSBundle mainBundle].infoDictionary[@"ZKHelpUrl"];
     [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:help]];
+}
+
+// Settings… (⌘,) and the rail's Settings item show the Settings page in the main window.
+// The old Preferences window (prefsWindow) is no longer opened.
+- (IBAction)showPreferences:(id)sender {
+    SoqlXWindowController *target = nil;
+    id main = NSApp.mainWindow.windowController;
+    if ([main isKindOfClass:[SoqlXWindowController class]]) {
+        target = main;
+    } else {
+        target = self.windowControllers.lastObject;
+    }
+    if (target == nil) {
+        [self openNewWindow:sender];
+        target = self.windowControllers.lastObject;
+    }
+    [target.window makeKeyAndOrderFront:sender];
+    [target.explorer showSettingsSection:nil];
+}
+
+// MARK: - Query > Insert Snippet
+
+// We're the delegate of the Insert Snippet submenu, so the snippet list (including the
+// user's own snippets file) is re-read each time the menu is opened. No restart needed
+// after editing the file.
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    SnippetLibrary *lib = [SnippetLibrary shared];
+    [lib reload];
+    [lib populateMenu:menu action:@selector(insertSnippet:)];
+}
+
+// Without this, AppKit calls menuNeedsUpdate: (and so re-reads the snippets file) on every
+// key press while it looks for key equivalents. None of the snippet items have one.
+- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target action:(SEL *)action {
+    return NO;
+}
+
+- (IBAction)editUserSnippets:(id)sender {
+    NSError *err = nil;
+    NSURL *url = [[SnippetLibrary shared] ensureUserSnippetsFile:&err];
+    if (url == nil) {
+        NSAlert *alert = [NSAlert alertWithError:err];
+        alert.messageText = @"Unable to create the snippets file";
+        [alert runModal];
+        return;
+    }
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
 }
 
 // If the version of the app has changed, then reset any pref setting that is overriding the API version from
@@ -245,14 +335,19 @@
     }
 }
 
+-(void)applicationWillFinishLaunching:(NSNotification *)notification {
+    [AppDelegate applyAppearancePreference];
+}
+
 -(void)applicationDidFinishLaunching:(NSNotification *)notification {
     [self resetApiVersionOverrideIfAppVersionChanged];
     if (self.windowControllers.count == 0 && !self.isOpeningFromUrl) {
         [self openNewWindow:self];
     }
     
-    // If the updater is going to restart the app, we need to close the login sheet if its currently open.
-    [[SUUpdater sharedUpdater] setDelegate:self];
+    // No updater is started: this app has no update feed of its own yet (release plan, Sparkle 2),
+    // and it must never check the original SoqlX's feed. When one is added, make this object its
+    // delegate again so the login sheet closes before a relaunch (updaterWillRelaunchApplication:).
 }
 
 -(void)openNewWindow:(id)sender {
@@ -332,6 +427,14 @@
 
 -(void)windowDidLoad {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(windowWillClose:) name:NSWindowWillCloseNotification object:self.window];
+    // The shell draws its own title bar area (product name, panel toggles, org chip), so hide the
+    // system title and let content extend under the title bar. Every org window joins one tab group.
+    NSWindow *w = self.window;
+    w.titleVisibility = NSWindowTitleHidden;
+    w.titlebarAppearsTransparent = YES;
+    w.tabbingMode = NSWindowTabbingModePreferred;
+    w.tabbingIdentifier = @"SoqlXRebootedOrg";
+    [self.explorer installShell];
 }
 
 -(void)windowWillClose:(id)sender {

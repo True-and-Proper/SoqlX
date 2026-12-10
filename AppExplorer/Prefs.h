@@ -54,3 +54,23 @@ extern NSString *PREF_SOQL_UPPERCASE_KEYWORDS;
 
 // Should the apex editor beep when it determines there's a brace character mismatch?
 extern NSString *PREF_BRACES_MISMATCH_BEEP;
+
+// Appearance: "system", "light" or "dark".
+extern NSString *PREF_APPEARANCE;
+
+// Row density for the results grid and the sidebar: "compact" (28pt rows) or "comfortable" (36pt).
+extern NSString *PREF_DENSITY;
+
+// Text size multiplier for the results, sidebar and details (0.9, 1.0, 1.15, 1.3). The editors
+// follow their own font, set in Settings, Appearance.
+extern NSString *PREF_TEXT_SCALE;
+
+// Ask before every delete in every org, not only where the safety rules require it.
+extern NSString *PREF_CONFIRM_ALL_DELETES;
+
+// Beautify (Settings, Query). The indent is "2", "4" (spaces) or "tab"; it also applies to Apex.
+extern NSString *PREF_BEAUTIFY_INDENT;
+// BOOL, each selected field on its own line.
+extern NSString *PREF_BEAUTIFY_FIELD_PER_LINE;
+// BOOL, a new line at each AND and OR of a WHERE or HAVING clause.
+extern NSString *PREF_BEAUTIFY_CONDITION_PER_LINE;

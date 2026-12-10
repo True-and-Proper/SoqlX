@@ -22,6 +22,7 @@
 #import "BaseUserBasedController.h"
 
 @class DetailDataSource;
+@class ShellView;
 
 @interface DetailsController : BaseWindowToggleController<NSWindowDelegate> {
 	IBOutlet NSTableView		*detailsTable;
@@ -32,5 +33,14 @@
 - (void)setIcon:(NSImage *)image;
 
 @property (nonatomic,strong) DetailDataSource *dataSource;
+
+// Moves the details table out of its floating panel into the shell's inspector column. After
+// this, windowVisible shows/hides the inspector instead of the panel.
+- (void)dockInInspector:(ShellView *)shell;
+@property (weak, nonatomic) ShellView *inspectorHost;
+// Re-reads the text size from Settings, scaling the nib's fonts and row height.
+- (void)applyTextScale;
+// The details table's scroll view, once docked.
+- (NSView *)inspectorContentView;
 
 @end

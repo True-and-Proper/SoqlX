@@ -33,6 +33,8 @@
     SObjectBoxViewMode    viewMode;
     NSDictionary         *titleAttributes;
     NSDictionary         *fieldAttributes;
+    NSDictionary         *fieldKeyAttributes;   // Id: mono semibold
+    NSDictionary         *fieldRefAttributes;   // lookups: link colour
     NSArray              *fieldsToDisplay;
     NSDictionary         *fieldRects;
     NSColor              *borderColor;
@@ -62,10 +64,19 @@
 @property (getter=isHighlighted, readonly) BOOL highlighted;
 @property (readonly) NSSize size;
 @property (readonly) NSPoint centerPoint;
+@property (readonly) NSRect bounds;        // in the schema view's coordinate space
+@property (readonly) NSRect titleRect;     // the title bar portion of bounds
 
 @property (assign) NSPoint origin;
 
 -(void)resetTrackingRect;
+
+// Width the box needs for its own title and fields; the schema view makes every box as wide as
+// the widest by setting sharedWidth, which recalculates the layout when it changes.
+@property (readonly) float naturalWidth;
+@property (assign, nonatomic) float sharedWidth;
+// YES while the pointer is over the box's + or - control, so a press there isn't a drag.
+@property (readonly) BOOL isPointerOnWidget;
 
 -(void)drawRect:(NSRect)rect;
 -(void)mouseDown:(NSEvent *)event;

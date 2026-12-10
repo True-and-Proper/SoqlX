@@ -61,8 +61,20 @@
 
 -(void)setSforceClient:(ZKSforceClient *)client;
 
+// Asked before running anonymous Apex. Return a sentence to block the run (shown in an alert),
+// or nil to allow it. Used to enforce the per-org read-only setting.
+@property (copy) NSString *(^executionBlockedReason)(void);
+
 @property (strong) IBOutlet MGSFragariaView *apexTextField;
 @property (strong) NSString *apex;
+
+// The Salesforce user id, set after login: recent scripts are kept per user.
+@property (copy) NSString *userId;
+// Edits that go through the editor, so ⌘Z undoes them.
+-(void)replaceScriptWith:(NSString *)text;      // the whole script
+-(void)insertScriptText:(NSString *)text;       // at the selection; replaces an empty editor, else starts on its own line
+-(IBAction)beautifyApex:(id)sender;             // re-indents the script (Settings, Query, Beautify sets the indent)
+-(IBAction)clearApex:(id)sender;                // empties the editor
 
 @property (readonly) NSUInteger countOfResults;
 -(ApexResult *)objectInResultsAtIndex:(NSUInteger)idx;
