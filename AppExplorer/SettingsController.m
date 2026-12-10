@@ -60,6 +60,7 @@ static NSString *const kConsumerKeyDefault = @"OAuthConsumerKey";
 @property (strong) NSSegmentedControl *themeControl;
 @property (strong) NSSegmentedControl *densityControl;
 @property (strong) NSPopUpButton *textSizeControl;
+@property (strong) NSSegmentedControl *indentControl;
 @end
 
 @implementation SettingsController
@@ -168,19 +169,17 @@ withKeyPath:[@"values." stringByAppendingString:key]
     SettingsPageView *page = self.page;
     NSString *s = SettingsSectionStartHere;
     [page addSection:s title:@"Start Here"];
-    [page addProse:@"A quick tour of SoqlX: log in, find an object, run a query and take the results with you." inSection:s];
-    NSInteger n = 1;
-    for (SettingsTopic *step in [SettingsContent startHereSteps]) {
-        [page addSubheading:[NSString stringWithFormat:@"%ld. %@", (long)n, step.title] inSection:s];
-        [page addProse:step.body inSection:s];
-        n++;
+    for (SettingsGuideSection *g in [SettingsContent startHereSections]) {
+        [page addSubheading:g.title inSection:s];
+        [page addProse:g.intro inSection:s];
+        NSInteger n = 1;
+        for (SettingsTopic *step in g.steps) {
+            [page addMinorHeading:[NSString stringWithFormat:@"%ld. %@", (long)n, step.title] inSection:s];
+            [page addProse:step.body inSection:s];
+            n++;
+        }
+        [page addTipsWithTitles:[g.tips valueForKey:@"title"] bodies:[g.tips valueForKey:@"body"] inSection:s];
     }
-    [page addSubheading:@"Tips" inSection:s];
-    NSMutableArray<NSString *> *tips = [NSMutableArray array];
-    for (SettingsTopic *tip in [SettingsContent tips]) {
-        [tips addObject:[NSString stringWithFormat:@"%@: %@", tip.title, tip.body]];
-    }
-    [page addBullets:tips inSection:s];
 }
 
 // MARK: - Appearance
@@ -191,6 +190,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     [page addSection:s title:@"Appearance"];
 
+    [page addSubheading:@"Look" inSection:s];
     // Theme
     NSString *theme = [ud stringForKey:PREF_APPEARANCE];
     NSInteger themeIdx = [theme isEqualToString:@"light"] ? 1 : [theme isEqualToString:@"dark"] ? 2 : 0;
@@ -215,6 +215,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
                      text:@"Sets how much space rows in the results and the sidebar take."
                   control:(self.densityControl = [self segmentedWithLabels:@[@"Compact", @"Comfortable"] selected:densityIdx action:densityAction])];
 
+    [page addSubheading:@"Text" inSection:s];
     // Text size
     static const double scales[] = {0.9, 1.0, 1.15, 1.3};
     double current = 1.0;
@@ -253,6 +254,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
                      text:@"Sets the font used in the SOQL and Apex editors."
                   control:fontStack];
 
+    [page addSubheading:@"Details panel" inSection:s];
     [page addRowInSection:s title:@"Hide empty properties"
                      text:@"Leaves out fields with no value in the details panel."
                   control:[self checkboxBoundTo:PREF_FILTER_EMPY_PROPS]];
@@ -266,8 +268,9 @@ withKeyPath:[@"values." stringByAppendingString:key]
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     [page addSection:s title:@"Query"];
 
+    [page addSubheading:@"Editor" inSection:s];
     [page addRowInSection:s title:@"Syntax highlighting"
-                     text:@"Colours keywords, strings and numbers in the SOQL editor."
+                     text:@"Colors keywords, strings and numbers in the SOQL editor."
                   control:[self checkboxBoundTo:PREF_SOQL_SYNTAX_HIGHLIGHTING]];
 
     NSString *enabledPath = [@"values." stringByAppendingString:PREF_SOQL_SYNTAX_HIGHLIGHTING];
@@ -285,6 +288,29 @@ withKeyPath:[@"values." stringByAppendingString:key]
                      text:@"Turns SELECT, FROM, WHERE and other keywords to capitals as you type."
                   control:upper];
 
+    [page addSubheading:@"Beautify" inSection:s];
+    NSArray<NSString *> *indents = @[@"2", @"4", @"tab"];
+    NSInteger indentIdx = (NSInteger)[indents indexOfObject:[ud stringForKey:PREF_BEAUTIFY_INDENT] ?: @"4"];
+    if (indentIdx == NSNotFound) {
+        indentIdx = 1;
+    }
+    SettingsAction *indentAction = [self actionIn:self.actions block:^(id sender) {
+        NSInteger i = [(NSSegmentedControl *)sender selectedSegment];
+        if (i >= 0 && i < (NSInteger)indents.count) {
+            [[NSUserDefaults standardUserDefaults] setObject:indents[i] forKey:PREF_BEAUTIFY_INDENT];
+        }
+    }];
+    [page addRowInSection:s title:@"Indent"
+                     text:@"Sets how far Beautify indents each level, in the SOQL and Apex editors."
+                  control:(self.indentControl = [self segmentedWithLabels:@[@"2 spaces", @"4 spaces", @"Tab"] selected:indentIdx action:indentAction])];
+    [page addRowInSection:s title:@"One field per line"
+                     text:@"Beautify puts each selected field on its own line. Turn it off to keep the fields on one line."
+                  control:[self checkboxBoundTo:PREF_BEAUTIFY_FIELD_PER_LINE]];
+    [page addRowInSection:s title:@"One condition per line"
+                     text:@"Beautify starts a new line at each AND and OR in a WHERE or HAVING clause."
+                  control:[self checkboxBoundTo:PREF_BEAUTIFY_CONDITION_PER_LINE]];
+
+    [page addSubheading:@"Fields" inSection:s];
     [page addRowInSection:s title:@"Sort fields in the sidebar"
                      text:@"Lists an object's fields alphabetically instead of in the order Salesforce returns them."
                   control:[self checkboxBoundTo:PREF_SORTED_FIELD_LIST]];
@@ -295,6 +321,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
                      text:@"Includes the parts of an address, such as street and city, in generated queries."
                   control:[self checkboxBoundTo:PREF_SKIP_ADDRESS_FIELDS]];
 
+    [page addSubheading:@"History" inSection:s];
     NSArray<NSNumber *> *counts = @[@10, @25, @50];
     NSMutableArray<NSString *> *titles = [NSMutableArray array];
     for (NSNumber *n in counts) {
@@ -312,7 +339,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
         }
     }];
     [page addRowInSection:s title:@"Recent queries to keep"
-                     text:@"Sets how many recently run queries the Recent menu remembers."
+                     text:@"Sets how many recent queries, and recent Apex scripts, the builder panel remembers."
                   control:[self popupWithTitles:titles selected:idx action:a]];
 }
 
@@ -361,6 +388,8 @@ withKeyPath:[@"values." stringByAppendingString:key]
         if (fabs(scales[i] - current) < 0.001) idx = i;
     }
     [self.textSizeControl selectItemAtIndex:idx];
+    NSString *indent = [ud stringForKey:PREF_BEAUTIFY_INDENT];
+    self.indentControl.selectedSegment = [indent isEqualToString:@"2"] ? 0 : [indent isEqualToString:@"tab"] ? 2 : 1;
 }
 
 -(void)refreshConnections {
@@ -471,7 +500,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
     colourStack.spacing = 8;
     colourStack.alignment = NSLayoutAttributeCenterY;
     colourStack.translatesAutoresizingMaskIntoConstraints = NO;
-    [page addRowInSection:s title:@"Colour"
+    [page addRowInSection:s title:@"Color"
                      text:@"Tints this org's window so it is easy to tell apart from the others."
                   control:colourStack];
 
@@ -540,7 +569,7 @@ withKeyPath:[@"values." stringByAppendingString:key]
         }
         NSAlert *alert = [[NSAlert alloc] init];
         alert.messageText = [NSString stringWithFormat:@"Forget %@?", name];
-        alert.informativeText = @"This removes the label, colour and protection settings saved for this org. You can log in again at any time.";
+        alert.informativeText = @"This removes the label, color and protection settings saved for this org. You can log in again at any time.";
         [alert addButtonWithTitle:@"Forget"];
         [alert addButtonWithTitle:@"Cancel"];
         void (^done)(NSModalResponse) = ^(NSModalResponse r) {

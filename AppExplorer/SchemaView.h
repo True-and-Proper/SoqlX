@@ -57,5 +57,6 @@
 - (void)scheduleFieldToolTipUpdate;
 
 // Called by a box after its + or - changed its size.
+- (void)box:(SObjectBox *)box changedHeightBy:(CGFloat)delta oldBottom:(CGFloat)oldBottom;
 - (void)boxDidChangeLayout:(SObjectBox *)box;
 @end

@@ -39,21 +39,38 @@
     XCTAssertEqualObjects(notes.firstObject.version, @"5.0");
 }
 
--(void)testStartHereSteps {
-    NSArray<SettingsTopic *> *steps = [SettingsContent startHereSteps];
-    XCTAssertGreaterThan(steps.count, (NSUInteger)0);
-    for (SettingsTopic *t in steps) {
-        XCTAssertGreaterThan(t.title.length, (NSUInteger)0);
-        XCTAssertGreaterThan(t.body.length, (NSUInteger)0);
+-(void)testStartHereSections {
+    NSArray<SettingsGuideSection *> *sections = [SettingsContent startHereSections];
+    NSArray<NSString *> *titles = [sections valueForKey:@"title"];
+    XCTAssertEqualObjects(titles, (@[@"Welcome", @"Query", @"Schema", @"Apex"]));
+    for (SettingsGuideSection *g in sections) {
+        XCTAssertGreaterThan(g.intro.length, (NSUInteger)0);
+        XCTAssertGreaterThan(g.steps.count, (NSUInteger)0);
+        XCTAssertGreaterThan(g.tips.count, (NSUInteger)0, @"%@ has no tips", g.title);
+        for (SettingsTopic *t in [g.steps arrayByAddingObjectsFromArray:g.tips]) {
+            XCTAssertGreaterThan(t.title.length, (NSUInteger)0);
+            XCTAssertGreaterThan(t.body.length, (NSUInteger)0);
+        }
     }
 }
 
--(void)testTips {
-    NSArray<SettingsTopic *> *tips = [SettingsContent tips];
-    XCTAssertGreaterThan(tips.count, (NSUInteger)0);
-    for (SettingsTopic *t in tips) {
-        XCTAssertGreaterThan(t.title.length, (NSUInteger)0);
-        XCTAssertGreaterThan(t.body.length, (NSUInteger)0);
+-(void)testApexDebugCategories {
+    NSArray<SettingsTopic *> *cats = [SettingsContent apexDebugCategories];
+    NSArray<NSString *> *titles = [cats valueForKey:@"title"];
+    XCTAssertEqualObjects(titles, (@[@"Db", @"Workflow", @"Validation", @"Callouts", @"Apex Code", @"Apex Profiling"]));
+    for (SettingsTopic *t in cats) XCTAssertGreaterThan(t.body.length, (NSUInteger)0);
+    XCTAssertGreaterThan([SettingsContent apexDebugLevelHint].length, (NSUInteger)0);
+}
+
+-(void)testNoBritishSpellingOfColor {
+    for (SettingsGuideSection *g in [SettingsContent startHereSections]) {
+        for (SettingsTopic *t in [g.steps arrayByAddingObjectsFromArray:g.tips]) {
+            XCTAssertFalse([t.title.lowercaseString containsString:@"colour"]);
+            XCTAssertFalse([t.body.lowercaseString containsString:@"colour"]);
+        }
+    }
+    for (ReleaseNote *n in [SettingsContent releaseNotes]) {
+        for (NSString *item in n.items) XCTAssertFalse([item.lowercaseString containsString:@"colour"]);
     }
 }
 

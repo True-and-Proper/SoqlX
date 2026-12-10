@@ -27,3 +27,9 @@
 // The tree look (row height, colours, selection); awakeFromNib applies it, views made in code call it.
 -(void)applySidebarStyle;
 @end
+
+// Optional delegate method: the text of the hover card for the row's item, nil for none.
+@protocol SidebarOutlineHoverText <NSObject>
+@optional
+-(NSString *)outlineView:(NSOutlineView *)ov hoverTextForItem:(id)item;
+@end

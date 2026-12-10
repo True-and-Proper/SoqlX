@@ -88,22 +88,34 @@ static NSString *OneLine(NSString *s) {
 @property (strong) NSMutableDictionary<NSString *, QBCategory *> *categoryNodes;
 @property (strong) NSMutableSet<NSString *> *expandedKeys;
 @property (assign) BOOL loaded;
+@property (readwrite) QueryBuilderKind kind;
 @end
 
 @implementation QueryBuilderView
 
 -(instancetype)initWithFrame:(NSRect)frameRect {
+    return [self initWithFrame:frameRect kind:QueryBuilderKindQuery];
+}
+
+-(BOOL)isApex { return self.kind == QueryBuilderKindApex; }
+// "query" or "script", for the panel's wording.
+-(NSString *)noun { return self.isApex ? @"script" : @"query"; }
+-(NSString *)savedKey { return self.isApex ? SavedApexScriptsDefaultsKey : SavedQueriesDefaultsKey; }
+-(SnippetLibrary *)library { return self.isApex ? [SnippetLibrary apex] : [SnippetLibrary shared]; }
+
+-(instancetype)initWithFrame:(NSRect)frameRect kind:(QueryBuilderKind)kind {
     self = [super initWithFrame:frameRect];
     if (!self) return nil;
+    _kind = kind;
     self.categoryNodes = [NSMutableDictionary dictionary];
     self.expandedKeys = [NSMutableSet set];
     self.snippetsSection = [self sectionWithKey:@"section:snippets" title:@"Insert Snippet"];
-    self.savedSection = [self sectionWithKey:@"section:saved" title:@"Saved Queries"];
-    self.recentSection = [self sectionWithKey:@"section:recent" title:@"Recent Queries"];
+    self.savedSection = [self sectionWithKey:@"section:saved" title:self.isApex ? @"Saved Scripts" : @"Saved Queries"];
+    self.recentSection = [self sectionWithKey:@"section:recent" title:self.isApex ? @"Recent Scripts" : @"Recent Queries"];
     self.sections = @[self.snippetsSection, self.savedSection, self.recentSection];
     for (QBSection *s in self.sections) [self.expandedKeys addObject:s.key];
 
-    self.saveButton = [SXControls defaultButtonWithTitle:@"Save Current Query…" target:self action:@selector(saveCurrentQuery:)];
+    self.saveButton = [SXControls defaultButtonWithTitle:(self.isApex ? @"Save Current Script…" : @"Save Current Query…") target:self action:@selector(saveCurrentQuery:)];
     [self addSubview:self.saveButton];
 
     self.outline = [[SidebarOutlineView alloc] initWithFrame:NSMakeRect(0, 0, 200, 200)];
@@ -177,7 +189,7 @@ static NSString *OneLine(NSString *s) {
 
 -(void)reload {
     self.loaded = YES;
-    SnippetLibrary *lib = [SnippetLibrary shared];
+    SnippetLibrary *lib = [self library];
     [lib reload];
 
     NSMutableArray *cats = [NSMutableArray array];
@@ -205,7 +217,7 @@ static NSString *OneLine(NSString *s) {
 
     NSMutableArray *saved = [NSMutableArray array];
     NSUInteger i = 0;
-    for (SavedQuery *q in [SavedQueries all]) {
+    for (SavedQuery *q in [SavedQueries allForKey:self.savedKey]) {
         QBSavedLeaf *leaf = [[QBSavedLeaf alloc] init];
         leaf.key = [NSString stringWithFormat:@"saved:%lu", (unsigned long)i];
         leaf.title = q.name;
@@ -310,8 +322,8 @@ static NSString *OneLine(NSString *s) {
     return ov.rowHeight;
 }
 
--(NSString *)outlineView:(NSOutlineView *)ov toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
-             tableColumn:(NSTableColumn *)tableColumn item:(id)item mouseLocation:(NSPoint)mouseLocation {
+// SidebarOutlineView shows this in the hover card.
+-(NSString *)outlineView:(NSOutlineView *)ov hoverTextForItem:(id)item {
     if ([item isKindOfClass:[QBSnippetLeaf class]]) {
         SoqlSnippet *sn = [(QBSnippetLeaf *)item snippet];
         if (sn.summary.length > 0) return [NSString stringWithFormat:@"%@\n\n%@", sn.summary, sn.soql];
@@ -383,12 +395,13 @@ static NSString *OneLine(NSString *s) {
 }
 
 -(void)saveSoql:(NSString *)soql {
-    [self askNameWithMessage:@"Save query"
-                        info:@"Name it so you can find it under Saved Queries."
-                     initial:[SavedQueries suggestedNameForSoql:soql]
+    NSString *key = self.savedKey;
+    [self askNameWithMessage:[@"Save " stringByAppendingString:self.noun]
+                        info:[NSString stringWithFormat:@"Name it so you can find it under %@.", self.savedSection.title]
+                     initial:self.isApex ? [SavedQueries suggestedNameForApex:soql] : [SavedQueries suggestedNameForSoql:soql]
                       button:@"Save"
                      handler:^(NSString *name) {
-        [SavedQueries addName:name soql:soql];
+        [SavedQueries addName:name soql:soql forKey:key];
     }];
 }
 
@@ -425,8 +438,8 @@ static NSString *OneLine(NSString *s) {
 
 // The list can change while a sheet is open (another window saves a query), so find the entry
 // by its name and text rather than trusting the index captured when the menu opened.
-static NSUInteger QBIndexOfSaved(NSString *name, NSString *soql) {
-    NSArray<SavedQuery *> *all = [SavedQueries all];
+static NSUInteger QBIndexOfSaved(NSString *key, NSString *name, NSString *soql) {
+    NSArray<SavedQuery *> *all = [SavedQueries allForKey:key];
     for (NSUInteger i = 0; i < all.count; i++) {
         if ([all[i].name isEqualToString:name] && [all[i].soql isEqualToString:soql]) return i;
     }
@@ -437,20 +450,21 @@ static NSUInteger QBIndexOfSaved(NSString *name, NSString *soql) {
     QBSavedLeaf *leaf = sender.representedObject;
     NSString *oldName = leaf.title ?: @"";
     NSString *soql = leaf.soql ?: @"";
-    [self askNameWithMessage:@"Rename query"
-                        info:@"Enter a new name for this saved query."
+    NSString *key = self.savedKey;
+    [self askNameWithMessage:[@"Rename " stringByAppendingString:self.noun]
+                        info:[NSString stringWithFormat:@"Enter a new name for this saved %@.", self.noun]
                      initial:oldName
                       button:@"Rename"
                      handler:^(NSString *name) {
-        NSUInteger i = QBIndexOfSaved(oldName, soql);
-        if (i != NSNotFound) [SavedQueries renameAtIndex:i to:name];
+        NSUInteger i = QBIndexOfSaved(key, oldName, soql);
+        if (i != NSNotFound) [SavedQueries renameAtIndex:i to:name forKey:key];
     }];
 }
 
 -(void)deleteSaved:(NSMenuItem *)sender {
     QBSavedLeaf *leaf = sender.representedObject;
-    NSUInteger i = QBIndexOfSaved(leaf.title ?: @"", leaf.soql ?: @"");
-    if (i != NSNotFound) [SavedQueries removeAtIndex:i];
+    NSUInteger i = QBIndexOfSaved(self.savedKey, leaf.title ?: @"", leaf.soql ?: @"");
+    if (i != NSNotFound) [SavedQueries removeAtIndex:i forKey:self.savedKey];
 }
 
 -(void)saveRecent:(NSMenuItem *)sender {

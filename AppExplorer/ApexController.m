@@ -25,6 +25,9 @@
 #import "zkExecuteAnonResult.h"
 #import "StandAloneTableHeaderView.h"
 #import "Prefs.h"
+#import "RecentScripts.h"
+#import "ApexFormatter.h"
+#import "SoqlFormatter.h"
 #import "AppDelegate.h"
 #import <Fragaria/Fragaria.h>
 #import <FragariaDefaultsCoordinator/FragariaDefaultsCoordinator.h>
@@ -158,6 +161,50 @@
     [self setDebugSettingsFromDefaults];
 }
 
+// MARK: Editing through the text view (undoable)
+
+-(void)replaceRange:(NSRange)range withText:(NSString *)text {
+    NSTextView *tv = self.apexTextField.textView;
+    [tv.window makeFirstResponder:tv];
+    [tv insertText:text ?: @"" replacementRange:range];
+}
+
+-(void)replaceScriptWith:(NSString *)text {
+    NSTextView *tv = self.apexTextField.textView;
+    if ([tv.string isEqualToString:text ?: @""]) return;
+    [self replaceRange:NSMakeRange(0, tv.string.length) withText:text];
+}
+
+-(void)insertScriptText:(NSString *)text {
+    NSTextView *tv = self.apexTextField.textView;
+    NSString *existing = tv.string ?: @"";
+    NSRange target = tv.selectedRange;
+    if ([existing stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0) {
+        target = NSMakeRange(0, existing.length);
+    } else if (target.length == 0 && target.location > 0 && target.location <= existing.length) {
+        unichar prev = [existing characterAtIndex:target.location - 1];
+        if (prev != '\n' && prev != '\r') text = [@"\n" stringByAppendingString:text];
+    }
+    [self replaceRange:target withText:text];
+}
+
+-(IBAction)beautifyApex:(id)sender {
+    NSString *before = self.apexTextField.textView.string ?: @"";
+    if ([before stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0) return;
+    NSString *after = [ApexFormatter formatted:before indent:[SoqlFormatOptions indentFromDefaults]];
+    if (after == nil) {
+        // A brace, parenthesis, quote or comment is left open, so the script is left as it is.
+        NSBeep();
+        return;
+    }
+    [self replaceScriptWith:after];
+}
+
+-(IBAction)clearApex:(id)sender {
+    [self replaceScriptWith:@""];
+    self.apexTextField.syntaxErrors = @[];
+}
+
 -(IBAction)executeApex:(id)sender {
     NSString *blocked = self.executionBlockedReason != nil ? self.executionBlockedReason() : nil;
     if (blocked.length > 0) {
@@ -175,6 +222,7 @@
         ApexResult *ar = [ApexResult fromResult:r andLog:deb];
         [self insertObject:ar inResultsAtIndex:0];
         [[NSUserDefaults standardUserDefaults] setObject:self.apex forKey:@"LastApexExec"];
+        [RecentScripts add:self.apex forUser:self.userId];
         [self->resultsController setSelectionIndex:0];
         if ([ar success]) {
             self.apexTextField.syntaxErrors = @[];

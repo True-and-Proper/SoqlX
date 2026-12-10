@@ -22,9 +22,11 @@
 
 NSString *const SavedQueriesDidChangeNotification = @"SavedQueriesDidChangeNotification";
 NSString *const SavedQueriesDefaultsKey = @"SavedQueries";
+NSString *const SavedApexScriptsDefaultsKey = @"SavedApexScripts";
 static NSString *const kNameKey = @"name";
 static NSString *const kSoqlKey = @"soql";
 static NSString *const kUntitled = @"Untitled query";
+static NSString *const kUntitledScript = @"Untitled script";
 
 static NSUserDefaults *sSavedQueriesDefaultsOverride = nil;
 
@@ -37,8 +39,8 @@ static NSString *SQTrim(NSString *s) {
 }
 
 // Valid stored entries only (dictionaries with string name and string soql).
-static NSArray<NSDictionary *> *SQStoredEntries(void) {
-    id raw = [SavedQueriesDefaults() objectForKey:SavedQueriesDefaultsKey];
+static NSArray<NSDictionary *> *SQStoredEntries(NSString *key) {
+    id raw = [SavedQueriesDefaults() objectForKey:key];
     NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
     if (![raw isKindOfClass:[NSArray class]]) return out;
     for (id item in (NSArray *)raw) {
@@ -51,8 +53,8 @@ static NSArray<NSDictionary *> *SQStoredEntries(void) {
     return out;
 }
 
-static void SQSave(NSArray<NSDictionary *> *entries) {
-    [SavedQueriesDefaults() setObject:entries forKey:SavedQueriesDefaultsKey];
+static void SQSave(NSArray<NSDictionary *> *entries, NSString *key) {
+    [SavedQueriesDefaults() setObject:entries forKey:key];
     [[NSNotificationCenter defaultCenter] postNotificationName:SavedQueriesDidChangeNotification object:nil];
 }
 
@@ -66,8 +68,24 @@ static void SQSave(NSArray<NSDictionary *> *entries) {
 }
 
 +(NSArray<SavedQuery *> *)all {
+    return [self allForKey:SavedQueriesDefaultsKey];
+}
+
++(void)addName:(NSString *)name soql:(NSString *)soql {
+    [self addName:name soql:soql forKey:SavedQueriesDefaultsKey];
+}
+
++(void)renameAtIndex:(NSUInteger)index to:(NSString *)name {
+    [self renameAtIndex:index to:name forKey:SavedQueriesDefaultsKey];
+}
+
++(void)removeAtIndex:(NSUInteger)index {
+    [self removeAtIndex:index forKey:SavedQueriesDefaultsKey];
+}
+
++(NSArray<SavedQuery *> *)allForKey:(NSString *)key {
     NSMutableArray<SavedQuery *> *result = [NSMutableArray array];
-    for (NSDictionary *entry in SQStoredEntries()) {
+    for (NSDictionary *entry in SQStoredEntries(key)) {
         SavedQuery *q = [[SavedQuery alloc] init];
         q.name = entry[kNameKey];
         q.soql = entry[kSoqlKey];
@@ -76,31 +94,40 @@ static void SQSave(NSArray<NSDictionary *> *entries) {
     return result;
 }
 
-+(void)addName:(NSString *)name soql:(NSString *)soql {
++(void)addName:(NSString *)name soql:(NSString *)soql forKey:(NSString *)key {
     NSString *trimmedSoql = SQTrim(soql ? soql : @"");
     if (trimmedSoql.length == 0) return;
     NSString *trimmedName = SQTrim(name ? name : @"");
-    if (trimmedName.length == 0) trimmedName = kUntitled;
-    NSMutableArray<NSDictionary *> *entries = [SQStoredEntries() mutableCopy];
+    if (trimmedName.length == 0) trimmedName = [key isEqualToString:SavedApexScriptsDefaultsKey] ? kUntitledScript : kUntitled;
+    NSMutableArray<NSDictionary *> *entries = [SQStoredEntries(key) mutableCopy];
     [entries insertObject:@{kNameKey: trimmedName, kSoqlKey: trimmedSoql} atIndex:0];
-    SQSave(entries);
+    SQSave(entries, key);
 }
 
-+(void)renameAtIndex:(NSUInteger)index to:(NSString *)name {
++(void)renameAtIndex:(NSUInteger)index to:(NSString *)name forKey:(NSString *)key {
     NSString *trimmedName = SQTrim(name ? name : @"");
     if (trimmedName.length == 0) return;
-    NSMutableArray<NSDictionary *> *entries = [SQStoredEntries() mutableCopy];
+    NSMutableArray<NSDictionary *> *entries = [SQStoredEntries(key) mutableCopy];
     if (index >= entries.count) return;
     NSDictionary *old = entries[index];
     entries[index] = @{kNameKey: trimmedName, kSoqlKey: old[kSoqlKey]};
-    SQSave(entries);
+    SQSave(entries, key);
 }
 
-+(void)removeAtIndex:(NSUInteger)index {
-    NSMutableArray<NSDictionary *> *entries = [SQStoredEntries() mutableCopy];
++(void)removeAtIndex:(NSUInteger)index forKey:(NSString *)key {
+    NSMutableArray<NSDictionary *> *entries = [SQStoredEntries(key) mutableCopy];
     if (index >= entries.count) return;
     [entries removeObjectAtIndex:index];
-    SQSave(entries);
+    SQSave(entries, key);
+}
+
++(NSString *)suggestedNameForApex:(NSString *)apex {
+    for (NSString *raw in [apex ?: @"" componentsSeparatedByString:@"\n"]) {
+        NSString *line = SQTrim(raw);
+        if (line.length == 0 || [line hasPrefix:@"//"] || [line hasPrefix:@"/*"] || [line hasPrefix:@"*"]) continue;
+        return line.length > 40 ? [[line substringToIndex:40] stringByAppendingString:@"…"] : line;
+    }
+    return kUntitledScript;
 }
 
 +(NSString *)suggestedNameForSoql:(NSString *)soql {

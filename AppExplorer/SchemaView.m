@@ -29,12 +29,16 @@
 #import "ZKDescribe_Reporting.h"
 #import "DescribeExtras.h"
 #import "DesignTokens.h"
+#import "SXHoverCard.h"
 
 @interface SchemaView ()
 - (NSArray *)childSObjectsSkipping:(NSArray *)toSkip;
 @property (readonly, copy) NSArray *foreignKeySObjects;
 - (NSArray *)createSObjectBoxes:(NSArray *)sobjects withColor:(NSColor *)aColor;
+- (SObjectBox *)topBoxAtPoint:(NSPoint)p;
 @property (strong) SObjectBox *dragBox;       // box under the pointer at mouse down
+@property (strong) NSTrackingArea *hoverArea;  // mouse moves, for the hover card
+@property (strong) SObjectBox *pressedBox;    // box that took the mouse down, gets the mouse up
 @property (assign) NSPoint dragStart;
 @property (assign) NSPoint dragBoxOrigin;
 @property (assign) BOOL dragging;
@@ -265,11 +269,23 @@
     [self setNeedsDisplay:YES];
 }
 
+// A box in a column got taller or shorter (its top edge stayed put): move the boxes under it by
+// the same amount, so the gaps stay as they were and nothing overlaps. Only that column moves, so
+// boxes the user dragged elsewhere keep their place.
+- (void)box:(SObjectBox *)box changedHeightBy:(CGFloat)delta oldBottom:(CGFloat)oldBottom {
+    if (self.settingUpBoxes || delta == 0 || box == centralBox) return;
+    NSArray<SObjectBox *> *column = [foreignKeys containsObject:box] ? foreignKeys : ([children containsObject:box] ? children : nil);
+    for (SObjectBox *b in column) {
+        if (b == box) continue;
+        if (NSMidY(b.bounds) < oldBottom) b.origin = NSMakePoint(b.origin.x, b.origin.y - delta);
+    }
+}
+
 - (void)boxDidChangeLayout:(SObjectBox *)box {
     if (self.settingUpBoxes || centralBox == nil) return;
     [self equalizeBoxWidths];
     [self fitFrameToBoxes];
-    // The main box grows around its centre; keep its title bar (and its + and -) on screen.
+    // Keep the main box's title bar (and its + and -) on screen.
     if (box == centralBox) [self scrollRectToVisible:NSInsetRect(centralBox.titleRect, -8, -8)];
 }
 
@@ -322,57 +338,53 @@ static const CGFloat kCanvasMargin = 24.0;
 
 // MARK: - Hover documentation
 
+// The hover card replaces the system tooltip. Rects are not registered any more, the text is
+// looked up from the pointer; a change of layout just puts the card away.
 - (void)scheduleFieldToolTipUpdate {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateFieldToolTips) object:nil];
-    [self performSelector:@selector(updateFieldToolTips) withObject:nil afterDelay:0];
+    [SXHoverCard hide];
 }
 
-- (void)addToolTipsForBox:(SObjectBox *)box {
-    if (box == nil || box.sobject == nil) return;
-    [self addToolTipRect:[box titleRect] owner:self userData:NULL];
-    for (ZKDescribeField *f in [box fieldsToDisplay]) {
-        NSRect r = [box rectOfFieldPaddedToEdges:f.name];
-        if (NSIsEmptyRect(r)) continue;
-        [self addToolTipRect:r owner:self userData:NULL];
-    }
-}
-
-- (void)updateFieldToolTips {
-    [self removeAllToolTips];
-    if (self.isPrinting) return;
-    [self addToolTipsForBox:centralBox];
-    for (SObjectBox *b in foreignKeys) {
-        [self addToolTipsForBox:b];
-    }
-    for (SObjectBox *b in children) {
-        [self addToolTipsForBox:b];
-    }
-}
-
-- (SObjectBox *)boxContainingPoint:(NSPoint)p {
-    if (NSPointInRect(p, [centralBox bounds])) return centralBox;
-    for (SObjectBox *b in foreignKeys) {
-        if (NSPointInRect(p, [b bounds])) return b;
-    }
-    for (SObjectBox *b in children) {
-        if (NSPointInRect(p, [b bounds])) return b;
-    }
-    return nil;
-}
-
-// NSView tooltip owner callback, the point is in our coordinate space.
-- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data {
-    SObjectBox *box = [self boxContainingPoint:point];
-    if (box == nil) return nil;
+// The text for a point in our coordinate space, and what it describes (the key).
+- (NSString *)hoverTextAtPoint:(NSPoint)point key:(id *)key {
+    SObjectBox *box = [self topBoxAtPoint:point];
+    if (box == nil || box.sobject == nil) return nil;
     for (ZKDescribeField *f in [box fieldsToDisplay]) {
         if (NSPointInRect(point, [box rectOfFieldPaddedToEdges:f.name])) {
+            *key = f;
             return [f hoverText];
         }
     }
     if (NSPointInRect(point, [box titleRect])) {
+        *key = box;
         return [box.sobject hoverTextWithDescribe:box.sobject];
     }
     return nil;
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.hoverArea != nil) [self removeTrackingArea:self.hoverArea];
+    NSTrackingAreaOptions opts = NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect;
+    self.hoverArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:opts owner:self userInfo:@{@"hover": @YES}];
+    [self addTrackingArea:self.hoverArea];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    if (self.dragging || self.isPrinting) return;
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    id key = nil;
+    NSString *text = [self hoverTextAtPoint:p key:&key];
+    if (text.length > 0) [SXHoverCard showText:text forView:self key:key];
+    else [SXHoverCard hide];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    if (event.trackingArea == self.hoverArea) [SXHoverCard hide];
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (self.window == nil) [SXHoverCard hide];
 }
 
 // SchemaView
@@ -490,26 +502,6 @@ static const CGFloat kCanvasMargin = 24.0;
     [self setNeedsDisplay:YES];
 }
 
--(BOOL)delegateMouseDown:(NSArray *)boxes withEvent:(NSEvent *)event{
-    for (SObjectBox *box in boxes) {
-        if ([box isHighlighted]) {
-            [box mouseDown:event];
-            return YES;
-        }
-    }
-    return NO;
-}
-
--(BOOL)delegateMouseUp:(NSArray *)boxes withEvent:(NSEvent *)event{
-    for (SObjectBox *box in boxes) {
-        if ([box isHighlighted]) {
-            [box mouseUp:event];
-            return YES;
-        }
-    }
-    return NO;
-}
-
 // The topmost box under a point (children are drawn last, the main box first).
 - (SObjectBox *)topBoxAtPoint:(NSPoint)p {
     if (centralBox.sobject == nil) return nil;   // nothing is drawn yet
@@ -526,10 +518,9 @@ static const CGFloat kCanvasMargin = 24.0;
     self.dragBox = (event.clickCount == 1 && hit != nil && !hit.isPointerOnWidget) ? hit : nil;
     self.dragStart = p;
     self.dragBoxOrigin = hit.origin;
-    if ([centralBox isHighlighted])
-        [centralBox mouseDown:event];
-    else if (![self delegateMouseDown:children withEvent:event])
-        [self delegateMouseDown:foreignKeys withEvent:event];
+    // The press goes to the box on top at the pointer, the one the user sees.
+    self.pressedBox = hit;
+    [hit mouseDown:event];
 }
 
 // Boxes move only when dragged; a press without movement is still a click.
@@ -555,10 +546,9 @@ static const CGFloat kCanvasMargin = 24.0;
         return;
     }
     self.dragBox = nil;
-    if ([centralBox isHighlighted])
-        [centralBox mouseUp:event];
-    else if (![self delegateMouseUp:children withEvent:event])
-        [self delegateMouseUp:foreignKeys withEvent:event];
+    SObjectBox *pressed = self.pressedBox;
+    self.pressedBox = nil;
+    [pressed mouseUp:event];
 }
 
 - (BOOL)mousePointerIsInsideRect:(NSRect)rect {

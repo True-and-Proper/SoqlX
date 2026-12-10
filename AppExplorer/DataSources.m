@@ -526,8 +526,8 @@
     return ov.rowHeight;
 }
 
--(NSString *)outlineView:(NSOutlineView *)ov toolTipForCell:(NSCell *)cell rect:(NSRectPointer)rect
-             tableColumn:(NSTableColumn *)tableColumn item:(id)item mouseLocation:(NSPoint)mouseLocation {
+// SidebarOutlineView shows this in the hover card.
+-(NSString *)outlineView:(NSOutlineView *)ov hoverTextForItem:(id)item {
     id model = [self modelItemForItem:item];
     if ([model isKindOfClass:[ZKDescribeGlobalSObject class]]) {
         return [model hoverTextWithDescribe:[self cachedDescribe:[model name]]];

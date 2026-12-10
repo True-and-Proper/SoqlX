@@ -45,7 +45,7 @@ static NSString *const DefaultCategory = @"My Snippets";
         if (error) *error = [self error:@"Snippet is missing its \"name\""];
         return nil;
     }
-    id soql = d[@"soql"];
+    id soql = d[@"soql"] ?: d[@"apex"];
     NSString *soqlText = nil;
     if ([soql isKindOfClass:[NSString class]]) {
         soqlText = soql;
@@ -59,7 +59,7 @@ static NSString *const DefaultCategory = @"My Snippets";
         soqlText = [(NSArray*)soql componentsJoinedByString:@"\n"];
     }
     if (soqlText.length == 0) {
-        if (error) *error = [self error:[NSString stringWithFormat:@"Snippet \"%@\" is missing its \"soql\" (a string, or an array of lines)", name]];
+        if (error) *error = [self error:[NSString stringWithFormat:@"Snippet \"%@\" is missing its text (\"soql\" or \"apex\": a string, or an array of lines)", name]];
         return nil;
     }
     SoqlSnippet *s = [SoqlSnippet new];
@@ -88,6 +88,7 @@ static NSString *const DefaultCategory = @"My Snippets";
 @property (strong, nonatomic) NSArray<SoqlSnippet*> *snippets;
 @property (strong, nonatomic) NSArray<NSString*> *categories;
 @property (strong, nonatomic) NSError *userSnippetsError;
+@property (copy, nonatomic) NSString *resourceName;   // file name without .json, in the bundle and in the user's folder
 @end
 
 @implementation SnippetLibrary
@@ -102,8 +103,25 @@ static NSString *const DefaultCategory = @"My Snippets";
     return instance;
 }
 
++(instancetype)apex {
+    static SnippetLibrary *instance;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        instance = [SnippetLibrary new];
+        instance.resourceName = @"apex-snippets";
+        [instance reload];
+    });
+    return instance;
+}
+
+-(NSURL *)userFileURL {
+    NSString *file = [self.resourceName stringByAppendingPathExtension:@"json"];
+    return [[[SnippetLibrary userSnippetsURL] URLByDeletingLastPathComponent] URLByAppendingPathComponent:file];
+}
+
 -(instancetype)init {
     self = [super init];
+    self.resourceName = @"snippets";
     self.snippets = @[];
     self.categories = @[];
     return self;
@@ -148,9 +166,9 @@ static NSString *const DefaultCategory = @"My Snippets";
 }
 
 -(NSArray<SoqlSnippet*>*)loadBundledSnippets {
-    NSURL *url = [[NSBundle mainBundle] URLForResource:@"snippets" withExtension:@"json"];
+    NSURL *url = [[NSBundle mainBundle] URLForResource:self.resourceName withExtension:@"json"];
     if (url == nil) {
-        NSLog(@"snippets.json is missing from the app bundle");
+        NSLog(@"%@.json is missing from the app bundle", self.resourceName);
         return @[];
     }
     NSError *err = nil;
@@ -164,7 +182,7 @@ static NSString *const DefaultCategory = @"My Snippets";
 }
 
 -(NSArray<SoqlSnippet*>*)loadUserSnippets {
-    NSURL *url = [SnippetLibrary userSnippetsURL];
+    NSURL *url = self.userFileURL;
     if (![[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
         self.userSnippetsError = nil;
         return @[];

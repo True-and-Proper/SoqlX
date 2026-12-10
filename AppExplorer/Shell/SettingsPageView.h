@@ -28,11 +28,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (copy) NSString *pageTitle;                       // drawn once in titleLarge
 
--(void)addSection:(NSString *)identifier title:(NSString *)title;   // nav item + h2 heading
+-(void)addSection:(NSString *)identifier title:(NSString *)title;   // nav item + h2 heading (title font, accent bar)
 // Title in bodyStrong ink, text in caption inkMuted (wraps), control right-aligned and vertically
 // centred; nil control gives a text-only row. Min height 56, 1pt `line` underneath.
 -(void)addRowInSection:(NSString *)identifier title:(NSString *)title text:(NSString *)text control:(nullable NSView *)control;
--(void)addSubheading:(NSString *)text inSection:(NSString *)identifier;   // heading font, SXSpace4 above
+-(void)addSubheading:(NSString *)text inSection:(NSString *)identifier;   // h3: heading font in teal, SXSpace5 above
+-(void)addMinorHeading:(NSString *)text inSection:(NSString *)identifier; // h4: bodyStrong ink, e.g. a numbered step
+// An accent-soft box headed TIPS; each tip is its title in bodyStrong followed by its body.
+-(void)addTipsWithTitles:(NSArray<NSString *> *)titles bodies:(NSArray<NSString *> *)bodies inSection:(NSString *)identifier;
 -(void)addProse:(NSString *)text inSection:(NSString *)identifier;        // body, ink, wraps
 -(void)addBullets:(NSArray<NSString *> *)items inSection:(NSString *)identifier;  // "•" hanging indent
 -(void)addView:(NSView *)view inSection:(NSString *)identifier;           // full column width

@@ -20,6 +20,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "ApexFormatter.h"
 #import <ZKSforce/ZKSforce.h>
 #import "SoqlDocs.h"
 #import "SoqlFunction.h"
@@ -203,6 +204,27 @@
         XCTAssertFalse([names containsObject:s.name], @"duplicate snippet name %@", s.name);
         [names addObject:s.name];
         XCTAssertFalse([[s soqlForSObject:@"Case"] containsString:SnippetSObjectPlaceholder], @"%@", s.name);
+    }
+}
+
+-(void)testBundledApexSnippetsLoad {
+    NSString *path = [[[self testsDir] stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"apex-snippets.json"];
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    XCTAssertNotNil(data, @"apex-snippets.json should be next to the app sources");
+    NSError *err = nil;
+    NSArray<SoqlSnippet*> *snippets = [SnippetLibrary snippetsFromData:data userDefined:NO error:&err];
+    XCTAssertNil(err);
+    XCTAssertTrue(snippets.count >= 10);
+    NSMutableSet<NSString*> *names = [NSMutableSet set];
+    for (SoqlSnippet *s in snippets) {
+        XCTAssertTrue(s.category.length > 0, @"%@ needs a category", s.name);
+        XCTAssertTrue(s.summary.length > 0, @"%@ needs a summary", s.name);
+        XCTAssertFalse([names containsObject:s.name], @"duplicate snippet name %@", s.name);
+        [names addObject:s.name];
+        NSString *apex = [s soqlForSObject:@"Case"];
+        XCTAssertFalse([apex containsString:SnippetSObjectPlaceholder], @"%@", s.name);
+        // Each snippet is already laid out the way Beautify would leave it.
+        XCTAssertEqualObjects([ApexFormatter formatted:apex indent:@"    "], apex, @"%@", s.name);
     }
 }
 

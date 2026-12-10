@@ -1,0 +1,188 @@
+[
+  {
+    "category": "Basics",
+    "name": "Debug a value",
+    "summary": "Write a value to the debug log. Look for USER_DEBUG in the log.",
+    "apex": [
+      "System.debug('Hello from SoqlX');"
+    ]
+  },
+  {
+    "category": "Basics",
+    "name": "Query and loop",
+    "summary": "Run a query and write each record to the debug log.",
+    "apex": [
+      "for ({SObject} rec : [SELECT Id, Name FROM {SObject} LIMIT 10]) {",
+      "    System.debug(rec);",
+      "}"
+    ]
+  },
+  {
+    "category": "Basics",
+    "name": "Count records",
+    "summary": "Count the records of the selected object.",
+    "apex": [
+      "Integer total = [SELECT COUNT() FROM {SObject}];",
+      "System.debug('{SObject} records: ' + total);"
+    ]
+  },
+  {
+    "category": "Basics",
+    "name": "Current user and org",
+    "summary": "Write who you are running as and which org this is.",
+    "apex": [
+      "System.debug('User: ' + UserInfo.getUserName() + ' (' + UserInfo.getUserId() + ')');",
+      "System.debug('Org: ' + UserInfo.getOrganizationName() + ' (' + UserInfo.getOrganizationId() + ')');"
+    ]
+  },
+  {
+    "category": "Data changes",
+    "name": "Insert a record",
+    "summary": "Create one record of the selected object. Set its required fields first.",
+    "apex": [
+      "{SObject} rec = new {SObject}();",
+      "// rec.Name = 'Example';",
+      "insert rec;",
+      "System.debug('Created ' + rec.Id);"
+    ]
+  },
+  {
+    "category": "Data changes",
+    "name": "Update records from a query",
+    "summary": "Change a field on the records a query returns. Check the WHERE clause before you run it.",
+    "apex": [
+      "List<{SObject}> recs = [SELECT Id FROM {SObject} WHERE Id = '' LIMIT 200];",
+      "for ({SObject} rec : recs) {",
+      "    // rec.Name = 'New value';",
+      "}",
+      "update recs;",
+      "System.debug('Updated ' + recs.size());"
+    ]
+  },
+  {
+    "category": "Data changes",
+    "name": "Delete records from a query",
+    "summary": "Delete the records a query returns. They go to the Recycle Bin. Check the WHERE clause before you run it.",
+    "apex": [
+      "List<{SObject}> recs = [SELECT Id FROM {SObject} WHERE Id = '' LIMIT 200];",
+      "delete recs;",
+      "System.debug('Deleted ' + recs.size());"
+    ]
+  },
+  {
+    "category": "Data changes",
+    "name": "Save with partial success",
+    "summary": "Save what can be saved and write the errors for the rest to the debug log.",
+    "apex": [
+      "List<{SObject}> recs = new List<{SObject}>();",
+      "// recs.add(new {SObject}());",
+      "Database.SaveResult[] results = Database.insert(recs, false);",
+      "for (Integer i = 0; i < results.size(); i++) {",
+      "    if (!results[i].isSuccess()) {",
+      "        System.debug('Row ' + i + ': ' + results[i].getErrors()[0].getMessage());",
+      "    }",
+      "}"
+    ]
+  },
+  {
+    "category": "Data changes",
+    "name": "Try, catch and roll back",
+    "summary": "Run changes inside a savepoint and undo them all if anything fails.",
+    "apex": [
+      "Savepoint sp = Database.setSavepoint();",
+      "try {",
+      "    // your changes here",
+      "} catch (Exception e) {",
+      "    Database.rollback(sp);",
+      "    System.debug('Rolled back: ' + e.getMessage());",
+      "}"
+    ]
+  },
+  {
+    "category": "Schema",
+    "name": "Describe an object",
+    "summary": "List the fields of the selected object with their types.",
+    "apex": [
+      "Map<String, Schema.SObjectField> fields = Schema.SObjectType.{SObject}.fields.getMap();",
+      "for (String name : fields.keySet()) {",
+      "    Schema.DescribeFieldResult f = fields.get(name).getDescribe();",
+      "    System.debug(f.getName() + ' : ' + f.getType());",
+      "}"
+    ]
+  },
+  {
+    "category": "Schema",
+    "name": "Picklist values",
+    "summary": "List the active values of a picklist field. Replace the field name.",
+    "apex": [
+      "Schema.DescribeFieldResult f = {SObject}.Industry.getDescribe();",
+      "for (Schema.PicklistEntry entry : f.getPicklistValues()) {",
+      "    if (entry.isActive()) {",
+      "        System.debug(entry.getValue() + ' (' + entry.getLabel() + ')');",
+      "    }",
+      "}"
+    ]
+  },
+  {
+    "category": "Limits and jobs",
+    "name": "Governor limits used",
+    "summary": "Write how much of the main limits this run has used.",
+    "apex": [
+      "System.debug('Queries: ' + Limits.getQueries() + ' of ' + Limits.getLimitQueries());",
+      "System.debug('DML statements: ' + Limits.getDmlStatements() + ' of ' + Limits.getLimitDmlStatements());",
+      "System.debug('CPU time: ' + Limits.getCpuTime() + ' of ' + Limits.getLimitCpuTime() + ' ms');",
+      "System.debug('Heap: ' + Limits.getHeapSize() + ' of ' + Limits.getLimitHeapSize() + ' bytes');"
+    ]
+  },
+  {
+    "category": "Limits and jobs",
+    "name": "Run a batch job",
+    "summary": "Start a batch class. Replace MyBatch with your class name.",
+    "apex": [
+      "Id jobId = Database.executeBatch(new MyBatch(), 200);",
+      "System.debug('Batch job ' + jobId);"
+    ]
+  },
+  {
+    "category": "Limits and jobs",
+    "name": "Queue a job",
+    "summary": "Start a Queueable class. Replace MyQueueable with your class name.",
+    "apex": [
+      "Id jobId = System.enqueueJob(new MyQueueable());",
+      "System.debug('Queued job ' + jobId);"
+    ]
+  },
+  {
+    "category": "Limits and jobs",
+    "name": "Schedule a job",
+    "summary": "Schedule a Schedulable class for 2 AM every day. Replace MyScheduledJob with your class name.",
+    "apex": [
+      "String cron = '0 0 2 * * ?';",
+      "Id jobId = System.schedule('Nightly job', cron, new MyScheduledJob());",
+      "System.debug('Scheduled job ' + jobId);"
+    ]
+  },
+  {
+    "category": "Utilities",
+    "name": "JSON round trip",
+    "summary": "Turn a record into JSON and back.",
+    "apex": [
+      "{SObject} rec = [SELECT Id, Name FROM {SObject} LIMIT 1];",
+      "String body = JSON.serializePretty(rec);",
+      "System.debug(body);",
+      "{SObject} copy = ({SObject}) JSON.deserialize(body, {SObject}.class);"
+    ]
+  },
+  {
+    "category": "Utilities",
+    "name": "Send an email",
+    "summary": "Send yourself a plain text email.",
+    "apex": [
+      "Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();",
+      "mail.setToAddresses(new List<String>{ UserInfo.getUserEmail() });",
+      "mail.setSubject('Test from SoqlX');",
+      "mail.setPlainTextBody('Hello');",
+      "Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ mail });"
+    ]
+  }
+]

@@ -141,7 +141,9 @@ static const float titleIconGap  = 6.0f;
     viewMode = newMode;
     plusWidget.visible = viewMode != vmAllFields;
     minusWidget.visible = viewMode != vmTitleOnly;
+    CGFloat oldHeight = size.height, oldBottom = origin.y;
     [self recalcLayout];
+    [view box:self changedHeightBy:size.height - oldHeight oldBottom:oldBottom];
     [view boxDidChangeLayout:self];
 }
 
@@ -270,9 +272,11 @@ static const float titleIconGap  = 6.0f;
     newHeight = ceil(newHeight);
     naturalWidth = newWidth;
     newWidth = MAX(newWidth, self.sharedWidth);
-    // recalc frame posn, leaving it centered where it used to be (on whole points, so lines stay sharp).
+    // recalc frame posn, leaving it centered horizontally where it used to be (on whole points, so lines stay sharp).
     origin.x = round(origin.x - (newWidth - size.width) /2);
-    origin.y = round(origin.y - (newHeight - size.height) /2);
+    // Vertically the top edge stays put, so the title bar (and its - and +) never moves under the
+    // pointer; SchemaView moves the boxes below to make room.
+    if (size.height > 0) origin.y = round(origin.y - (newHeight - size.height));
     size.width = newWidth;
     size.height = newHeight;
     fieldRects = positions;

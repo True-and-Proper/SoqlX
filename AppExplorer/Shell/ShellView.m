@@ -123,7 +123,7 @@ static const CGFloat kWorkAreaMinWidth = 420.0;
     [_productLabel sizeToFit];
     _panelToggle = [self toolbarButtonWithTitle:@"" imageName:@"icon.panel-right"];
     _panelToggle.imagePosition = NSImageOnly;
-    _panelToggle.toolTip = @"Show or hide the Query Builder and Details panel";
+    _panelToggle.toolTip = @"Show or hide the panel on the right (the builder and Details)";
     _panelToggle.accessibilityLabel = @"Show or hide panel";
     [_panelToggle sizeToFit];
     _orgChip = [[OrgChipView alloc] initWithFrame:NSMakeRect(0, 0, 120, SXControlSM)];

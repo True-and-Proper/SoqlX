@@ -67,3 +67,10 @@ extern NSString *PREF_TEXT_SCALE;
 
 // Ask before every delete in every org, not only where the safety rules require it.
 extern NSString *PREF_CONFIRM_ALL_DELETES;
+
+// Beautify (Settings, Query). The indent is "2", "4" (spaces) or "tab"; it also applies to Apex.
+extern NSString *PREF_BEAUTIFY_INDENT;
+// BOOL, each selected field on its own line.
+extern NSString *PREF_BEAUTIFY_FIELD_PER_LINE;
+// BOOL, a new line at each AND and OR of a WHERE or HAVING clause.
+extern NSString *PREF_BEAUTIFY_CONDITION_PER_LINE;

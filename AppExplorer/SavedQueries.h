@@ -25,6 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
 extern NSString *const SavedQueriesDidChangeNotification;
 // NSUserDefaults key: an array of {name, soql} dictionaries, newest first.
 extern NSString *const SavedQueriesDefaultsKey;
+// The same shape for saved anonymous Apex scripts (the text is still under "soql").
+extern NSString *const SavedApexScriptsDefaultsKey;
 
 @interface SavedQuery : NSObject
 @property (copy) NSString *name;
@@ -43,6 +45,15 @@ extern NSString *const SavedQueriesDefaultsKey;
 +(void)removeAtIndex:(NSUInteger)index;
 // "<Object> query" from the primary FROM object, else "Untitled query".
 +(NSString *)suggestedNameForSoql:(NSString *)soql;
+
+// The same list kept under another defaults key (SavedApexScriptsDefaultsKey for Apex scripts).
+// An empty name becomes "Untitled script" there.
++(NSArray<SavedQuery *> *)allForKey:(NSString *)key;
++(void)addName:(NSString *)name soql:(NSString *)soql forKey:(NSString *)key;
++(void)renameAtIndex:(NSUInteger)index to:(NSString *)name forKey:(NSString *)key;
++(void)removeAtIndex:(NSUInteger)index forKey:(NSString *)key;
+// The script's first line of code, shortened; "Untitled script" when it has none.
++(NSString *)suggestedNameForApex:(NSString *)apex;
 @end
 
 NS_ASSUME_NONNULL_END

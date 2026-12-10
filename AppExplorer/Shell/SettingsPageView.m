@@ -26,6 +26,7 @@ static const CGFloat kColumnMaxWidth = 680.0;
 static const CGFloat kRowMinHeight = 56.0;
 static const CGFloat kNavItemHeight = 28.0;
 static const CGFloat kVisibleSlack = 24.0;
+static const CGFloat kSectionTop = 40.0;   // space above a section (h2) heading
 
 // MARK: Helper views
 
@@ -55,6 +56,36 @@ static const CGFloat kVisibleSlack = 24.0;
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
         [(self.strongLine ? [SXTokens lineStrong] : [SXTokens line]) setFill];
         NSRectFill(NSMakeRect(0.0, NSMaxY(self.bounds) - 1.0, NSWidth(self.bounds), 1.0));
+    }];
+}
+@end
+
+// A section (h2) heading: a hairline across the column with a short accent bar at its start.
+@interface SXSectionHeadingView : NSView
+@end
+
+@implementation SXSectionHeadingView
+-(BOOL)isFlipped { return YES; }
+-(void)drawRect:(NSRect)dirtyRect {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        [[SXTokens line] setFill];
+        NSRectFill(NSMakeRect(0.0, NSMaxY(self.bounds) - 1.0, NSWidth(self.bounds), 1.0));
+        [[SXTokens accent] setFill];
+        NSRectFill(NSMakeRect(0.0, NSMaxY(self.bounds) - 3.0, 48.0, 3.0));
+    }];
+}
+@end
+
+// The tips box: an accent-soft panel.
+@interface SXTipsView : NSView
+@end
+
+@implementation SXTipsView
+-(BOOL)isFlipped { return YES; }
+-(void)drawRect:(NSRect)dirtyRect {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        [[SXTokens accentSoft] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:SXRadiusMD yRadius:SXRadiusMD] fill];
     }];
 }
 @end
@@ -365,17 +396,16 @@ static void SXAddFullWidth(NSStackView *stack, NSView *view) {
     SXAddFullWidth(self.navStack, item);
     self.navItems[ident] = item;
 
-    // Heading with top margin, bottom padding and a strong rule.
-    SXLineView *heading = [[SXLineView alloc] initWithFrame:NSZeroRect];
-    heading.strongLine = YES;
-    NSTextField *h = SXMakeWrapLabel(title, [SXTokens heading], [SXTokens ink]);
+    // The h2: title type with a top margin, over a hairline with an accent bar.
+    SXSectionHeadingView *heading = [[SXSectionHeadingView alloc] initWithFrame:NSZeroRect];
+    NSTextField *h = SXMakeWrapLabel(title, [SXTokens title], [SXTokens ink]);
     h.selectable = NO;
     [heading addSubview:h];
     [NSLayoutConstraint activateConstraints:@[
         [h.leadingAnchor constraintEqualToAnchor:heading.leadingAnchor],
         [h.trailingAnchor constraintEqualToAnchor:heading.trailingAnchor],
-        [h.topAnchor constraintEqualToAnchor:heading.topAnchor constant:SXSpace5],
-        [h.bottomAnchor constraintEqualToAnchor:heading.bottomAnchor constant:-(SXSpace2 + 1.0)],
+        [h.topAnchor constraintEqualToAnchor:heading.topAnchor constant:kSectionTop],
+        [h.bottomAnchor constraintEqualToAnchor:heading.bottomAnchor constant:-(SXSpace2 + 3.0)],
     ]];
 
     NSStackView *section = [[NSStackView alloc] initWithFrame:NSZeroRect];
@@ -449,8 +479,57 @@ static void SXAddFullWidth(NSStackView *stack, NSView *view) {
 -(void)addSubheading:(NSString *)text inSection:(NSString *)identifier {
     NSStackView *section = self.sectionStacks[identifier];
     if (!section) return;
-    SXWrapLabel *l = SXMakeWrapLabel(text, [SXTokens heading], [SXTokens ink]);
-    SXAddFullWidth(section, SXPadded(l, SXSpace4, SXSpace1));
+    // The h3: heading type in teal, so groups inside a section stand apart from row titles.
+    SXWrapLabel *l = SXMakeWrapLabel(text, [SXTokens heading], [SXTokens link]);
+    SXAddFullWidth(section, SXPadded(l, SXSpace5, SXSpace1));
+}
+
+-(void)addMinorHeading:(NSString *)text inSection:(NSString *)identifier {
+    NSStackView *section = self.sectionStacks[identifier];
+    if (!section) return;
+    SXWrapLabel *l = SXMakeWrapLabel(text, [SXTokens bodyStrong], [SXTokens ink]);
+    SXAddFullWidth(section, SXPadded(l, SXSpace3, 0.0));
+}
+
+-(void)addTipsWithTitles:(NSArray<NSString *> *)titles bodies:(NSArray<NSString *> *)bodies inSection:(NSString *)identifier {
+    NSStackView *section = self.sectionStacks[identifier];
+    if (!section || titles.count == 0) return;
+
+    NSStackView *list = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    list.translatesAutoresizingMaskIntoConstraints = NO;
+    list.orientation = NSUserInterfaceLayoutOrientationVertical;
+    list.alignment = NSLayoutAttributeLeading;
+    list.spacing = SXSpace2;
+
+    NSTextField *eyebrow = [NSTextField labelWithString:@""];
+    NSMutableDictionary *eyebrowAttrs = [[SXTokens labelAttributes] mutableCopy];
+    eyebrowAttrs[NSForegroundColorAttributeName] = [SXTokens accentInk];
+    eyebrow.attributedStringValue = [[NSAttributedString alloc] initWithString:@"TIPS" attributes:eyebrowAttrs];
+    SXAddFullWidth(list, eyebrow);
+
+    for (NSUInteger i = 0; i < titles.count; i++) {
+        NSString *body = i < bodies.count ? bodies[i] : @"";
+        NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:titles[i]
+            attributes:@{NSFontAttributeName: [SXTokens bodyStrong], NSForegroundColorAttributeName: [SXTokens ink]}];
+        if (body.length > 0) {
+            [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:body]
+                attributes:@{NSFontAttributeName: [SXTokens body], NSForegroundColorAttributeName: [SXTokens ink]}]];
+        }
+        SXWrapLabel *l = SXMakeWrapLabel(@"", [SXTokens body], [SXTokens ink]);
+        l.attributedStringValue = text;
+        SXAddFullWidth(list, l);
+    }
+
+    SXTipsView *box = [[SXTipsView alloc] initWithFrame:NSZeroRect];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:list];
+    [NSLayoutConstraint activateConstraints:@[
+        [list.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:SXSpace4],
+        [list.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-SXSpace4],
+        [list.topAnchor constraintEqualToAnchor:box.topAnchor constant:SXSpace3],
+        [list.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-SXSpace3],
+    ]];
+    SXAddFullWidth(section, SXPadded(box, SXSpace3, SXSpace2));
 }
 
 -(void)addProse:(NSString *)text inSection:(NSString *)identifier {
@@ -510,7 +589,7 @@ static void SXAddFullWidth(NSStackView *stack, NSView *view) {
     NSStackView *section = self.sectionStacks[identifier];
     if (!section) return 0.0;
     NSRect r = [section convertRect:section.bounds toView:self.docView];
-    return NSMinY(r) + SXSpace5;
+    return NSMinY(r) + kSectionTop;
 }
 
 -(void)selectNavForSection:(NSString *)identifier {

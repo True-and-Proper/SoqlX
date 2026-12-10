@@ -52,6 +52,9 @@
 #import "Shell/QueryBuilderView.h"
 #import "SettingsController.h"
 #import "SettingsContent.h"
+#import "SoqlFormatter.h"
+#import "RecentScripts.h"
+#import <Fragaria/Fragaria.h>
 
 static const CGFloat kEditorFooterHeight = 36;
 static const CGFloat kResultsFooterHeight = 52;   // was 32; 10pt more above and below the buttons
@@ -122,6 +125,11 @@ static NSString *KEYPATH_WINDOW_VISIBLE = @"windowVisible";
 
 @interface Explorer () <QueryBuilderDelegate>
 @property (strong) QueryBuilderView *queryBuilder;
+@property (strong) QueryBuilderView *apexBuilder;      // the Apex Builder: the same panel for scripts
+@property (strong) NSButton *beautifyButton;           // query editor footer
+@property (strong) NSButton *apexExecuteButton;
+@property (strong) NSButton *apexBeautifyButton;
+@property (strong) NSButton *apexClearButton;
 @end
 
 @implementation Explorer
@@ -336,6 +344,8 @@ static NSString *KEYPATH_WINDOW_VISIBLE = @"windowVisible";
         NSString *userId = [userInfo userId];
         self->queryListController.prefsPrefix = userId;
         self->detailsController.prefsPrefix = userId;
+        self->apexController.userId = userId;
+        [self.apexBuilder reload];
     }];
     [self loadOrgInfo];
 
@@ -629,6 +639,22 @@ static NSString *KEYPATH_WINDOW_VISIBLE = @"windowVisible";
     return soql.textStorage.string;
 }
 
+// Beautify: lays the query out as the Settings, Query, Beautify options say. The change goes
+// through the editor, so ⌘Z undoes it.
+- (IBAction)beautifyQuery:(id)sender {
+    NSString *before = [self soqlString] ?: @"";
+    NSString *trimmed = [before stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (trimmed.length == 0) return;
+    NSString *after = [SoqlFormatter format:trimmed options:[SoqlFormatOptions fromDefaults]];
+    if ([after isEqualToString:before]) return;
+    if ([after isEqualToString:trimmed] && ![[trimmed uppercaseString] hasPrefix:@"SELECT"]) {
+        NSBeep();   // not a SELECT (SOSL, say): left as it is
+        return;
+    }
+    [myWindow makeFirstResponder:soql];
+    [soql insertText:after replacementRange:NSMakeRange(0, before.length)];
+}
+
 - (void)setRowsLoadedStatusText:(ZKQueryResult *)qr timing:(NSString *)time {
     self.statusText = [NSString stringWithFormat:@"loaded %ld of %ld total rows %@", (unsigned long)[qr records].count, (long)[qr size], time];
 }
@@ -850,8 +876,10 @@ static NSString *KEYPATH_WINDOW_VISIBLE = @"windowVisible";
 }
 
 // Execute follows the same rules as Run: the one mustard button in its view, standard height,
-// ⌘↩, right-aligned where the old square button sat.
+// ⌘↩, right-aligned where the old square button sat. Beautify and Clear sit to its left as
+// secondary buttons, and the debug level popups get their explanations as tooltips.
 - (void)installApexChrome {
+    if (self.apexBeautifyButton != nil) return;
     NSButton *execute = nil;
     for (NSTabViewItem *item in soqlSchemaTabs.tabViewItems) {
         execute = [self findButtonWithAction:@selector(executeApex:) in:item.view];
@@ -867,6 +895,71 @@ static NSString *KEYPATH_WINDOW_VISIBLE = @"windowVisible";
     NSSize sz = execute.frame.size;
     sz.width = MAX(sz.width, 88);
     execute.frame = NSMakeRect(NSMaxX(old) - sz.width, round(NSMidY(old) - sz.height / 2), sz.width, sz.height);
+
+    NSView *band = execute.superview;
+    self.apexExecuteButton = execute;
+    self.apexBeautifyButton = [SXControls defaultButtonWithTitle:@"Beautify" target:apexController action:@selector(beautifyApex:)];
+    self.apexBeautifyButton.toolTip = @"Fix the indentation of the script (Settings, Query, Beautify sets the indent)";
+    self.apexClearButton = [SXControls defaultButtonWithTitle:@"Clear" target:apexController action:@selector(clearApex:)];
+    self.apexClearButton.toolTip = @"Empty the editor (⌘Z brings the script back)";
+    for (NSButton *b in @[self.apexBeautifyButton, self.apexClearButton]) {
+        b.translatesAutoresizingMaskIntoConstraints = YES;
+        b.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
+        [b sizeToFit];
+        [band addSubview:b];
+    }
+    [self installApexDebugToolTipsIn:band];
+    band.postsFrameChangedNotifications = YES;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(layoutApexButtons)
+                                                 name:NSViewFrameDidChangeNotification object:band];
+    [self layoutApexButtons];
+}
+
+// Beautify | Clear | Execute in a row when the pane is wide enough to clear the debug popups;
+// in a narrow pane Beautify sits over Clear, left of Execute.
+- (void)layoutApexButtons {
+    NSButton *execute = self.apexExecuteButton, *beautify = self.apexBeautifyButton, *clear = self.apexClearButton;
+    NSView *band = execute.superview;
+    if (band == nil || beautify == nil || clear == nil) return;
+    CGFloat popupsRight = 0;
+    for (NSView *v in band.subviews) {
+        if ([v isKindOfClass:[NSPopUpButton class]]) popupsRight = MAX(popupsRight, NSMaxX(v.frame));
+    }
+    NSRect ef = execute.frame;
+    NSSize bs = beautify.frame.size, cs = clear.frame.size;
+    CGFloat rowLeft = NSMinX(ef) - SXSpace2 - cs.width - SXSpace2 - bs.width;
+    if (rowLeft >= popupsRight + SXSpace3) {
+        clear.frame = NSMakeRect(NSMinX(ef) - SXSpace2 - cs.width, round(NSMidY(ef) - cs.height / 2), cs.width, cs.height);
+        beautify.frame = NSMakeRect(NSMinX(clear.frame) - SXSpace2 - bs.width, round(NSMidY(ef) - bs.height / 2), bs.width, bs.height);
+    } else {
+        CGFloat w = MAX(bs.width, cs.width);
+        CGFloat x = NSMinX(ef) - SXSpace2 - w;
+        beautify.frame = NSMakeRect(x, round(NSMidY(ef) + 2), w, bs.height);
+        clear.frame = NSMakeRect(x, round(NSMidY(ef) - 2 - cs.height), w, cs.height);
+    }
+}
+
+// Each debug level popup, and the label beside it, explains its category on hover.
+- (void)installApexDebugToolTipsIn:(NSView *)band {
+    NSArray<NSString *> *keyPaths = @[@"dbLogLevel", @"workflowLogLevel", @"validationLogLevel", @"calloutLogLevel", @"apexCodeLogLevel", @"apexProfilingLogLevel"];
+    NSArray<SettingsTopic *> *cats = [SettingsContent apexDebugCategories];
+    NSString *hint = [SettingsContent apexDebugLevelHint];
+    for (NSView *v in band.subviews) {
+        if (![v isKindOfClass:[NSPopUpButton class]]) continue;
+        NSString *keyPath = [v infoForBinding:@"selectedObject"][NSObservedKeyPathKey];
+        NSUInteger idx = keyPath == nil ? NSNotFound : [keyPaths indexOfObject:keyPath];
+        if (idx == NSNotFound || idx >= cats.count) continue;
+        NSString *tip = [NSString stringWithFormat:@"%@: %@\n\n%@", cats[idx].title, cats[idx].body, hint];
+        v.toolTip = tip;
+        // the label is the nearest text field to the popup's left on the same row
+        NSTextField *label = nil;
+        for (NSView *other in band.subviews) {
+            if (![other isKindOfClass:[NSTextField class]]) continue;
+            if (fabs(NSMidY(other.frame) - NSMidY(v.frame)) > 10 || NSMinX(other.frame) >= NSMinX(v.frame)) continue;
+            if (label == nil || NSMaxX(other.frame) > NSMaxX(label.frame)) label = (NSTextField *)other;
+        }
+        label.toolTip = tip;
+    }
 }
 
 // MARK:- Status band version link
@@ -1120,7 +1213,9 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     self.includeDeletedCheckbox = [SXControls checkboxWithTitle:@"Include deleted and archived" target:nil action:nil];
     self.editorMessage = [SXControls labelWithString:@"" font:[SXTokens caption] color:[SXTokens inkMuted]];
     self.editorMessage.lineBreakMode = NSLineBreakByTruncatingTail;
-    [self placeFooterControls:footer leading:@[self.editorMessage] trailing:@[self.includeDeletedCheckbox, self.runButton]];
+    self.beautifyButton = [SXControls defaultButtonWithTitle:@"Beautify" target:self action:@selector(beautifyQuery:)];
+    self.beautifyButton.toolTip = @"Lay the query out over several lines (Settings, Query, Beautify has the options)";
+    [self placeFooterControls:footer leading:@[self.editorMessage] trailing:@[self.includeDeletedCheckbox, self.beautifyButton, self.runButton]];
     [self.runButton bind:NSEnabledBinding toObject:self withKeyPath:@"isLoggedIn" options:nil];
     [self.runButton bind:@"enabled2" toObject:self withKeyPath:@"isQuerying" options:@{NSValueTransformerNameBindingOption: NSNegateBooleanTransformerName}];
     [self.includeDeletedCheckbox bind:NSValueBinding toObject:self withKeyPath:@"includeDeleted" options:nil];
@@ -1334,6 +1429,21 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
         [qb.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
     ]];
     self.queryBuilder = qb;
+
+    QueryBuilderView *ab = [[QueryBuilderView alloc] initWithFrame:NSZeroRect kind:QueryBuilderKindApex];
+    ab.translatesAutoresizingMaskIntoConstraints = NO;
+    ab.delegate = self;
+    ab.hidden = YES;
+    [container addSubview:ab];
+    [NSLayoutConstraint activateConstraints:@[
+        [ab.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [ab.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [ab.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [ab.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+    ]];
+    self.apexBuilder = ab;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(recentScriptsChanged:)
+                                                 name:RecentScriptsDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(recentQueriesChanged:)
                                                  name:QueryListDidChangeNotification object:queryListController];
     [self updateInspectorPanel];
@@ -1343,29 +1453,62 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     if (!self.queryBuilder.hidden) [self.queryBuilder reload];
 }
 
-// Shows whichever panel is on (Details wins if both somehow are) and opens or closes the column.
+- (void)recentScriptsChanged:(NSNotification *)n {
+    if (!self.apexBuilder.hidden) [self.apexBuilder reload];
+}
+
+// The right panel follows the view: Query has Query Builder and Details, Apex has Apex Builder
+// and Details, Schema has Details alone. The two controllers' windowVisible flags say which tab
+// is chosen (builder or Details); in Schema a chosen builder shows Details instead, and the
+// choice comes back with the next view.
 - (void)updateInspectorPanel {
     if (self.shell == nil) return;
-    BOOL details = detailsController.windowVisible;
-    BOOL builder = !details && queryListController.windowVisible;
+    NSString *view = soqlSchemaTabs.selectedTabViewItem.identifier;
+    BOOL isSchema = [view isEqualToString:schemaTabId], isApex = [view isEqualToString:apexTabId];
+    BOOL open = detailsController.windowVisible || queryListController.windowVisible;
+    BOOL details = detailsController.windowVisible || (open && isSchema);
+    BOOL builder = open && !details;
     [detailsController inspectorContentView].hidden = !details;
-    BOOL builderWasHidden = self.queryBuilder.hidden;
-    self.queryBuilder.hidden = !builder;
-    if (builder && builderWasHidden) [self.queryBuilder reload];
-    self.shell.inspectorTitle.stringValue = details ? (detailsController.title ?: @"Details")
-                                          : builder ? @"Query Builder" : @"";
-    // The record's title (e.g. "SObject : Account") shows on the Details tab's tooltip.
-    [self.shell.inspectorTabs setToolTip:(detailsController.title ?: @"Details") forSegment:1];
-    if (details || builder) {
-        NSInteger tab = details ? 1 : 0;
-        self.shell.inspectorTabs.selectedSegment = tab;
-        [[NSUserDefaults standardUserDefaults] setInteger:tab forKey:kInspectorTabDefault];
+    QueryBuilderView *shown = !builder ? nil : (isApex ? self.apexBuilder : self.queryBuilder);
+    for (QueryBuilderView *b in @[self.queryBuilder ?: (id)[NSNull null], self.apexBuilder ?: (id)[NSNull null]]) {
+        if (![b isKindOfClass:[QueryBuilderView class]]) continue;
+        BOOL wasHidden = b.hidden;
+        b.hidden = (b != shown);
+        if (b == shown && wasHidden) [b reload];
     }
-    [self.shell setInspectorVisible:(details || builder) animated:YES];
+    NSString *builderTitle = isApex ? @"Apex Builder" : @"Query Builder";
+    NSString *detailsTitle = detailsController.title ?: @"Details";
+    self.shell.inspectorTitle.stringValue = details ? detailsTitle : builder ? builderTitle : @"";
+    NSSegmentedControl *tabs = self.shell.inspectorTabs;
+    if (isSchema) {
+        tabs.segmentCount = 1;
+        [tabs setLabel:@"Details" forSegment:0];
+        [tabs setToolTip:detailsTitle forSegment:0];
+        tabs.selectedSegment = 0;
+    } else {
+        tabs.segmentCount = 2;
+        [tabs setLabel:builderTitle forSegment:0];
+        [tabs setToolTip:nil forSegment:0];
+        [tabs setLabel:@"Details" forSegment:1];
+        // The record's title (e.g. "SObject : Account") shows on the Details tab's tooltip.
+        [tabs setToolTip:detailsTitle forSegment:1];
+        if (open) {
+            NSInteger tab = details ? 1 : 0;
+            tabs.selectedSegment = tab;
+            [[NSUserDefaults standardUserDefaults] setInteger:tab forKey:kInspectorTabDefault];
+        }
+    }
+    [self.shell setInspectorVisible:open animated:YES];
     [self updatePanelToggles];
 }
 
 - (void)queryBuilder:(QueryBuilderView *)builder insertSnippet:(SoqlSnippet *)snippet {
+    if (builder.kind == QueryBuilderKindApex) {
+        [self hideSettings];
+        [soqlSchemaTabs selectTabViewItemWithIdentifier:apexTabId];
+        [apexController insertScriptText:[snippet soqlForSObject:[self selectedSObjectName]]];
+        return;
+    }
     // insertSnippet: takes the snippet from the sender's representedObject, as from the menu.
     NSMenuItem *proxy = [[NSMenuItem alloc] initWithTitle:@"" action:nil keyEquivalent:@""];
     proxy.representedObject = snippet;
@@ -1375,16 +1518,23 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
 - (void)queryBuilder:(QueryBuilderView *)builder loadQuery:(NSString *)text {
     if (text.length == 0) return;
     [self hideSettings];
+    if (builder.kind == QueryBuilderKindApex) {
+        [soqlSchemaTabs selectTabViewItemWithIdentifier:apexTabId];
+        [apexController replaceScriptWith:text];
+        return;
+    }
     [soqlSchemaTabs selectTabViewItemWithIdentifier:soqlTabId];
     [self setSoqlString:text];
     [myWindow makeFirstResponder:soql];   // the editor (soql is the text view ivar)
 }
 
 - (NSString *)currentQueryForQueryBuilder:(QueryBuilderView *)builder {
+    if (builder.kind == QueryBuilderKindApex) return apexController.apexTextField.textView.string ?: @"";
     return [self soqlString] ?: @"";
 }
 
 - (NSArray<NSString *> *)recentQueriesForQueryBuilder:(QueryBuilderView *)builder {
+    if (builder.kind == QueryBuilderKindApex) return [RecentScripts allForUser:apexController.userId];
     return [queryListController recentQueries];
 }
 
@@ -1407,9 +1557,10 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     else queryListController.windowVisible = YES;
 }
 
-// The tabs at the top of the panel: 0 Query Builder, 1 Details (the observer keeps one at a time).
+// The tabs at the top of the panel: 0 the view's builder, 1 Details (the observer keeps one at a
+// time). The Schema view has the Details tab alone.
 - (void)inspectorTabChanged:(NSSegmentedControl *)sender {
-    if (sender.selectedSegment == 1) detailsController.windowVisible = YES;
+    if (sender.segmentCount == 1 || sender.selectedSegment == 1) detailsController.windowVisible = YES;
     else queryListController.windowVisible = YES;
 }
 
@@ -1769,6 +1920,7 @@ typedef NS_ENUM(NSInteger, SidebarFilterTag) {
     if (self.shell != nil) {
         [self hideSettings];
         self.shell.rail.selectedTag = [self railTagForTabIdentifier:item.identifier];
+        [self updateInspectorPanel];   // the panel's builder goes with the view
     }
 }
 

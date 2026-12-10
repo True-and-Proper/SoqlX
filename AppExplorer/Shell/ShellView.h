@@ -39,7 +39,8 @@ NS_ASSUME_NONNULL_BEGIN
 // Views for the window toolbar (not subviews of the shell).
 @property (readonly, strong) NSTextField *productLabel;  // "SoqlX Rebooted"
 @property (readonly, strong) NSButton *panelToggle;      // title bar, far right: shows or hides the right panel
-// Tabs at the top of the right panel: segment 0 Query Builder, segment 1 Details.
+// Tabs at the top of the right panel. The Explorer sets them for the view showing: the view's
+// builder (Query Builder or Apex Builder) then Details, or Details alone in the Schema view.
 @property (readonly, strong) NSSegmentedControl *inspectorTabs;
 @property (readonly, strong) OrgChipView *orgChip;
 

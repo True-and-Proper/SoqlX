@@ -36,3 +36,6 @@ NSString *PREF_APPEARANCE = @"Appearance";
 NSString *PREF_DENSITY = @"Density";
 NSString *PREF_TEXT_SCALE = @"TextScale";
 NSString *PREF_CONFIRM_ALL_DELETES = @"ConfirmDeletesEverywhere";
+NSString *PREF_BEAUTIFY_INDENT = @"BeautifyIndent";
+NSString *PREF_BEAUTIFY_FIELD_PER_LINE = @"BeautifyOneFieldPerLine";
+NSString *PREF_BEAUTIFY_CONDITION_PER_LINE = @"BeautifyConditionsPerLine";

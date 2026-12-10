@@ -29,6 +29,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (copy) NSString *body;
 @end
 
+// One part of Start Here (Welcome, Query, Schema, Apex): an intro line, numbered steps and tips.
+@interface SettingsGuideSection : NSObject
+@property (copy) NSString *title;
+@property (copy) NSString *intro;
+@property (copy) NSArray<SettingsTopic *> *steps;
+@property (copy) NSArray<SettingsTopic *> *tips;
+@end
+
 @interface ReleaseNote : NSObject
 @property (copy) NSString *version;
 @property (copy) NSString *date;   // "November 2026"
@@ -36,8 +44,11 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface SettingsContent : NSObject
-+(NSArray<SettingsTopic *> *)startHereSteps;
-+(NSArray<SettingsTopic *> *)tips;
++(NSArray<SettingsGuideSection *> *)startHereSections;   // Welcome, Query, Schema, Apex
+// The six Apex debug log categories, in the order of the popups: title is the category as the
+// Apex tab labels it, body says what it logs. Shown in Start Here and as the popups' tooltips.
++(NSArray<SettingsTopic *> *)apexDebugCategories;
++(NSString *)apexDebugLevelHint;           // how to pick a level, one line
 +(NSArray<ReleaseNote *> *)releaseNotes;   // newest first; first is 5.0
 +(NSString *)versionString;                // CFBundleShortVersionString, "5.0" fallback
 +(NSString *)buildString;                  // CFBundleVersion, "5.0" fallback

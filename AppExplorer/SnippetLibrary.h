@@ -49,6 +49,12 @@ extern NSString *const SnippetSObjectPlaceholder;
 @interface SnippetLibrary : NSObject
 
 +(instancetype)shared;
+// The Apex Builder's snippets: the bundled apex-snippets.json plus the user's
+// ~/Library/Application Support/SoqlX/apex-snippets.json. A snippet's text is under "soql"
+// or "apex", and {SObject} works the same way.
++(instancetype)apex;
+// The user's file for this library.
+@property (readonly, strong, nonatomic) NSURL *userFileURL;
 
 // Parses an array of snippet dictionaries from JSON. Exposed for tests.
 +(nullable NSArray<SoqlSnippet*>*)snippetsFromData:(NSData*)data userDefined:(BOOL)userDefined error:(NSError **)error;

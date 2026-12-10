@@ -11,7 +11,15 @@
 		A1B2C3D4E5F6000000000082 /* SXControls.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000081 /* SXControls.m */; };
 		A1B2C3D4E5F6000000000E42 /* QueryBuilderView.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000E41 /* QueryBuilderView.m */; };
 		A1B2C3D4E5F6000000000E45 /* SavedQueries.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000E44 /* SavedQueries.m */; };
+		79D75DACEC746B188DC6CA13 /* RecentScripts.m in Sources */ = {isa = PBXBuildFile; fileRef = B006C77D07E4A911DC32D267 /* RecentScripts.m */; };
+		9ADD3AA3080E7D77D379F6AC /* ApexFormatter.m in Sources */ = {isa = PBXBuildFile; fileRef = ACD5610E0219E552C8B97339 /* ApexFormatter.m */; };
+		533D2F2033AE50EFF0DC6110 /* SoqlFormatter.m in Sources */ = {isa = PBXBuildFile; fileRef = 6733D28D33333791B6EB0CDF /* SoqlFormatter.m */; };
+		911572B3B676BF65F836B691 /* SXHoverCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 4CED76BB4241C11D65F63B9C /* SXHoverCard.m */; };
 		A1B2C3D4E5F6000000000E46 /* SavedQueries.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000E44 /* SavedQueries.m */; };
+		30A698ECC121D580C54DF03E /* FormatterTests.m in Sources */ = {isa = PBXBuildFile; fileRef = B2EF9FA6E8082E3D3FDE3A00 /* FormatterTests.m */; };
+		B3A52B081F6F3D3F3A192A32 /* RecentScripts.m in Sources */ = {isa = PBXBuildFile; fileRef = B006C77D07E4A911DC32D267 /* RecentScripts.m */; };
+		E74CEFC65CE68379ECB61DFB /* ApexFormatter.m in Sources */ = {isa = PBXBuildFile; fileRef = ACD5610E0219E552C8B97339 /* ApexFormatter.m */; };
+		19322E205687B9E021EB41E9 /* SoqlFormatter.m in Sources */ = {isa = PBXBuildFile; fileRef = 6733D28D33333791B6EB0CDF /* SoqlFormatter.m */; };
 		A1B2C3D4E5F6000000000E48 /* SavedQueriesTests.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000E47 /* SavedQueriesTests.m */; };
 		A1B2C3D4E5F6000000000E30 /* ApiMeterView.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000E2F /* ApiMeterView.m */; };
 		A1B2C3D4E5F6000000000E2D /* DesignTokensTests.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000E2C /* DesignTokensTests.m */; };
@@ -55,6 +63,7 @@
 		A1B2C3D4E5F6000000000D13 /* SnippetLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000D12 /* SnippetLibrary.m */; };
 		A1B2C3D4E5F6000000000D14 /* SnippetLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000D12 /* SnippetLibrary.m */; };
 		A1B2C3D4E5F6000000000D22 /* snippets.json in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000D21 /* snippets.json */; };
+		4B9FEEAE44CD9CBA125A6B91 /* apex-snippets.json in Resources */ = {isa = PBXBuildFile; fileRef = 4D1F05DE6D6F735FBC3893DF /* apex-snippets.json */; };
 		A1B2C3D4E5F6000000000D32 /* HelpDocsTests.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000D31 /* HelpDocsTests.m */; };
 		8D11072B0486CEB800E47090 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 089C165CFE840E0CC02AAC07 /* InfoPlist.strings */; };
 		8D11072D0486CEB800E47090 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 29B97316FDCFA39411CA2CEA /* main.m */; settings = {ATTRIBUTES = (); }; };
@@ -310,7 +319,16 @@
 		A1B2C3D4E5F6000000000E41 /* QueryBuilderView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = QueryBuilderView.m; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000E43 /* SavedQueries.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SavedQueries.h; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000E44 /* SavedQueries.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SavedQueries.m; sourceTree = "<group>"; };
+		B006C77D07E4A911DC32D267 /* RecentScripts.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RecentScripts.m; sourceTree = "<group>"; };
+		C12BE862628C729FF5ADFFF1 /* RecentScripts.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RecentScripts.h; sourceTree = "<group>"; };
+		ACD5610E0219E552C8B97339 /* ApexFormatter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ApexFormatter.m; sourceTree = "<group>"; };
+		C6C303A59B4BFAEB7A2195ED /* ApexFormatter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ApexFormatter.h; sourceTree = "<group>"; };
+		6733D28D33333791B6EB0CDF /* SoqlFormatter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SoqlFormatter.m; sourceTree = "<group>"; };
+		EDDA86BB59B91E4CFD07FB3C /* SoqlFormatter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SoqlFormatter.h; sourceTree = "<group>"; };
+		4CED76BB4241C11D65F63B9C /* SXHoverCard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SXHoverCard.m; sourceTree = "<group>"; };
+		3D8F35AA2282E3C87EB91222 /* SXHoverCard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SXHoverCard.h; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000E47 /* SavedQueriesTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SavedQueriesTests.m; sourceTree = "<group>"; };
+		B2EF9FA6E8082E3D3FDE3A00 /* FormatterTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FormatterTests.m; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000E2E /* ApiMeterView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ApiMeterView.h; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000E2F /* ApiMeterView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ApiMeterView.m; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000E2C /* DesignTokensTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = DesignTokensTests.m; sourceTree = "<group>"; };
@@ -363,6 +381,7 @@
 		A1B2C3D4E5F6000000000D11 /* SnippetLibrary.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SnippetLibrary.h; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000D12 /* SnippetLibrary.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SnippetLibrary.m; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000D21 /* snippets.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = snippets.json; sourceTree = "<group>"; };
+		4D1F05DE6D6F735FBC3893DF /* apex-snippets.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "apex-snippets.json"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000D31 /* HelpDocsTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = HelpDocsTests.m; sourceTree = "<group>"; };
 		1058C7A1FEA54F0111CA2CBB /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = /System/Library/Frameworks/Cocoa.framework; sourceTree = "<absolute>"; };
 		13E42FB307B3F0F600E4EEF1 /* CoreData.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreData.framework; path = /System/Library/Frameworks/CoreData.framework; sourceTree = "<absolute>"; };
@@ -657,12 +676,21 @@
 				A1B2C3D4E5F6000000000D11 /* SnippetLibrary.h */,
 				A1B2C3D4E5F6000000000D12 /* SnippetLibrary.m */,
 				A1B2C3D4E5F6000000000D21 /* snippets.json */,
+				4D1F05DE6D6F735FBC3893DF /* apex-snippets.json */,
 				A1B2C3D4E5F6000000000D51 /* DesignTokens.h */,
 				A1B2C3D4E5F6000000000D52 /* DesignTokens.m */,
 				A1B2C3D4E5F6000000000D71 /* OrgSettings.h */,
 				A1B2C3D4E5F6000000000D72 /* OrgSettings.m */,
 				A1B2C3D4E5F6000000000E43 /* SavedQueries.h */,
 				A1B2C3D4E5F6000000000E44 /* SavedQueries.m */,
+				B006C77D07E4A911DC32D267 /* RecentScripts.m */,
+				C12BE862628C729FF5ADFFF1 /* RecentScripts.h */,
+				ACD5610E0219E552C8B97339 /* ApexFormatter.m */,
+				C6C303A59B4BFAEB7A2195ED /* ApexFormatter.h */,
+				6733D28D33333791B6EB0CDF /* SoqlFormatter.m */,
+				EDDA86BB59B91E4CFD07FB3C /* SoqlFormatter.h */,
+				4CED76BB4241C11D65F63B9C /* SXHoverCard.m */,
+				3D8F35AA2282E3C87EB91222 /* SXHoverCard.h */,
 				A1B2C3D4E5F6000000000E23 /* SettingsController.h */,
 				A1B2C3D4E5F6000000000E24 /* SettingsController.m */,
 				A1B2C3D4E5F6000000000E26 /* SettingsContent.h */,
@@ -969,6 +997,7 @@
 				A1B2C3D4E5F6000000000E17 /* RecentObjectsTests.m */,
 				A1B2C3D4E5F6000000000094 /* ConfirmDeleteDialogTests.m */,
 				A1B2C3D4E5F6000000000E47 /* SavedQueriesTests.m */,
+				B2EF9FA6E8082E3D3FDE3A00 /* FormatterTests.m */,
 				A1B2C3D4E5F6000000000E2C /* DesignTokensTests.m */,
 				A1B2C3D4E5F6000000000E2A /* SettingsContentTests.m */,
 				A1B2C3D4E5F6000000000096 /* SalesforceIdsTests.m */,
@@ -1174,6 +1203,7 @@
 				8D11072B0486CEB800E47090 /* InfoPlist.strings in Resources */,
 				F4C8BF332197C5740000E312 /* Credits.rtf in Resources */,
 				A1B2C3D4E5F6000000000D22 /* snippets.json in Resources */,
+				4B9FEEAE44CD9CBA125A6B91 /* apex-snippets.json in Resources */,
 				A1B2C3D4E5F6000000000D42 /* Fonts in Resources */,
 				F4BBAA152186C3E100647C27 /* Media.xcassets in Resources */,
 				F4E319492198ECE3009B8C4F /* querySavePanel.xib in Resources */,
@@ -1376,6 +1406,10 @@
 				A1B2C3D4E5F6000000000082 /* SXControls.m in Sources */,
 				A1B2C3D4E5F6000000000E42 /* QueryBuilderView.m in Sources */,
 				A1B2C3D4E5F6000000000E45 /* SavedQueries.m in Sources */,
+				79D75DACEC746B188DC6CA13 /* RecentScripts.m in Sources */,
+				9ADD3AA3080E7D77D379F6AC /* ApexFormatter.m in Sources */,
+				533D2F2033AE50EFF0DC6110 /* SoqlFormatter.m in Sources */,
+				911572B3B676BF65F836B691 /* SXHoverCard.m in Sources */,
 				A1B2C3D4E5F6000000000E30 /* ApiMeterView.m in Sources */,
 				A1B2C3D4E5F6000000000E22 /* SettingsPageView.m in Sources */,
 				A1B2C3D4E5F6000000000E25 /* SettingsController.m in Sources */,
@@ -1419,6 +1453,10 @@
 				A1B2C3D4E5F6000000000093 /* ResultTextCell.m in Sources */,
 				A1B2C3D4E5F6000000000095 /* ConfirmDeleteDialogTests.m in Sources */,
 				A1B2C3D4E5F6000000000E46 /* SavedQueries.m in Sources */,
+				30A698ECC121D580C54DF03E /* FormatterTests.m in Sources */,
+				B3A52B081F6F3D3F3A192A32 /* RecentScripts.m in Sources */,
+				E74CEFC65CE68379ECB61DFB /* ApexFormatter.m in Sources */,
+				19322E205687B9E021EB41E9 /* SoqlFormatter.m in Sources */,
 				A1B2C3D4E5F6000000000E48 /* SavedQueriesTests.m in Sources */,
 				A1B2C3D4E5F6000000000E2D /* DesignTokensTests.m in Sources */,
 				A1B2C3D4E5F6000000000E29 /* SettingsContent.m in Sources */,

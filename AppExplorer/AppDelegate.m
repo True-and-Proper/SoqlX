@@ -63,6 +63,9 @@
     defaults[PREF_DENSITY] = @"compact";
     defaults[PREF_TEXT_SCALE] = @1.0;
     defaults[PREF_CONFIRM_ALL_DELETES] = @NO;
+    defaults[PREF_BEAUTIFY_INDENT] = @"4";
+    defaults[PREF_BEAUTIFY_FIELD_PER_LINE] = @YES;
+    defaults[PREF_BEAUTIFY_CONDITION_PER_LINE] = @YES;
     defaults[DEF_LOGIN_MRU] = @[];
     
     NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];

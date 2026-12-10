@@ -21,6 +21,7 @@
 
 #import "SidebarOutlineView.h"
 #import "DesignTokens.h"
+#import "SXHoverCard.h"
 
 @interface SidebarOutlineView ()
 @property (readwrite) NSInteger hoveredRow;
@@ -73,12 +74,32 @@
     self.hoveredRow = row;
     if (old >= 0) [self setNeedsDisplayInRect:[self rectOfRow:old]];
     if (row >= 0) [self setNeedsDisplayInRect:[self rectOfRow:row]];
+    [self showHoverCardForRow:row];
+}
+
+// The hover card describes the row under the pointer, when the delegate has text for it.
+-(void)showHoverCardForRow:(NSInteger)row {
+    NSString *text = nil;
+    id item = row >= 0 ? [self itemAtRow:row] : nil;
+    id d = self.delegate;
+    if (item != nil && [d respondsToSelector:@selector(outlineView:hoverTextForItem:)]) {
+        text = [d outlineView:self hoverTextForItem:item];
+    }
+    if (text.length > 0) [SXHoverCard showText:text forView:self key:item];
+    else [SXHoverCard hide];
+}
+
+-(void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (self.window == nil) [SXHoverCard hide];
 }
 
 -(void)mouseMoved:(NSEvent *)event {
     [super mouseMoved:event];
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-    [self setHoverRow:[self rowAtPoint:p]];
+    NSInteger row = [self rowAtPoint:p];
+    if (row == self.hoveredRow) [self showHoverCardForRow:row];   // back after a click or scroll hid it
+    [self setHoverRow:row];
 }
 
 -(void)mouseExited:(NSEvent *)event {

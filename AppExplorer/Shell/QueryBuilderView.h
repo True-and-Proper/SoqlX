@@ -31,8 +31,18 @@ NS_ASSUME_NONNULL_BEGIN
 -(NSArray<NSString *> *)recentQueriesForQueryBuilder:(QueryBuilderView *)builder;
 @end
 
+// What a builder panel works on. The Apex kind is the Apex Builder: the same panel, with Apex
+// snippets, Saved Scripts and Recent Scripts. The delegate's "query" is then the Apex script.
+typedef NS_ENUM(NSInteger, QueryBuilderKind) {
+    QueryBuilderKindQuery,
+    QueryBuilderKindApex,
+};
+
 // The Query Builder panel: snippets, saved queries and recent queries in one collapsible list.
 @interface QueryBuilderView : NSView
+
+-(instancetype)initWithFrame:(NSRect)frameRect kind:(QueryBuilderKind)kind;
+@property (readonly) QueryBuilderKind kind;
 
 @property (weak, nullable) id<QueryBuilderDelegate> delegate;
 
